@@ -52,6 +52,7 @@
 
 (require 'modeline)
 (require 'init-org)
+(require 'init-gcal)
 (use-package s :straight t)
 (require 'org-protocol-capture-html)
 
