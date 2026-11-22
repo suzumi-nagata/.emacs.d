@@ -756,6 +756,7 @@ into a date representation, return nil."
 
 (global-set-key (kbd "C-c n e") 'ebib)                  ; browse the library
 (global-set-key (kbd "C-c n r") 'my/citar-create-note)  ; literature note
+(global-set-key (kbd "C-c n u") 'my/citar-create-unit-note) ; reading unit note
 
 ;; zotra appends to the library with a plain `insert' into whatever buffer
 ;; visits the .bib.  If that buffer is read-only -- e.g. the library was opened
@@ -801,6 +802,227 @@ into a date representation, return nil."
   (advice-add 'zotra-add-entry :around #'my/zotra-add-entry-writable)
   (advice-add 'zotra-add-entry :around #'my/zotra-add-entry-warn-duplicate)
   (advice-add 'zotra-protocol :around #'my/zotra-protocol-report-errors))
+
+;;; --- Zotero-style PDF file names ------------------------------------------
+;; zotra and bibtex-completion name files after the citekey (or the URL).
+;; These helpers instead derive Zotero's "Author - Year - Title.pdf" name from
+;; the entry, move the file into the library, and record it in the `file'
+;; field, which is how bibtex-completion finds files that do not start with
+;; the citekey.
+
+(require 'subr-x)
+(require 'bibtex-completion)
+
+(defvar bibtex-completion-library-path)
+(declare-function zotra-download-attachment "zotra")
+
+(defun my/bibtex--plain-text (s)
+  "Return S with BibTeX markup removed, suitable for a file name."
+  (let ((s (or s "")))
+    ;; Unwrap formatting commands but keep their contents.
+    (setq s (replace-regexp-in-string
+             "\\\\\\(?:emph\\|textit\\|textbf\\|textsc\\|textrm\\|textsf\\|texttt\\|text\\|mathrm\\|mathit\\|mathbf\\|mathcal\\|mathbb\\)[ \t]*{\\([^{}]*\\)}"
+             "\\1" s))
+    ;; TeX escapes for characters that are otherwise special in BibTeX.
+    (setq s (replace-regexp-in-string "\\\\textasciitilde[ \t]*" "~" s))
+    (setq s (replace-regexp-in-string "\\\\textendash[ \t]*" "-" s))
+    (setq s (replace-regexp-in-string "\\\\textemdash[ \t]*" "-" s))
+    (setq s (replace-regexp-in-string "\\\\textquotesingle[ \t]*" "'" s))
+    (setq s (replace-regexp-in-string "\\\\textbackslash[ \t]*" "-" s))
+    (setq s (replace-regexp-in-string "\\\\\\([&%$#_{}]\\)" "\\1" s))
+    ;; Accents: \'e, \"o, \c{c}, ...
+    (setq s (replace-regexp-in-string "\\\\[`'^\"~=.]{?\\([A-Za-z]\\)}?" "\\1" s))
+    (setq s (replace-regexp-in-string "\\\\[uvHckbd]{\\([A-Za-z]\\)}" "\\1" s))
+    ;; Any remaining command is markup we do not need in a name.
+    (setq s (replace-regexp-in-string "\\\\[A-Za-z]+[ \t]*" "" s))
+    (setq s (replace-regexp-in-string "\\\\" "" s))
+    (setq s (replace-regexp-in-string "[{}]" "" s))
+    ;; Zotero drops characters that are illegal in file names rather than
+    ;; substituting them, so "En/Decryption" becomes "EnDecryption".
+    (setq s (replace-regexp-in-string "[/\\:*?\"<>|]" "" s))
+    ;; Use explicit whitespace: BibTeX mode gives ~ whitespace syntax, so
+    ;; [[:space:]] would eat a tilde coming from \textasciitilde.
+    (setq s (replace-regexp-in-string "[ \t\n\r]+" " " s))
+    (string-trim s "[ \t\n\r.]+" "[ \t\n\r.]+")))
+
+(defun my/bibtex--author-last-name (name)
+  "Return the family name from a BibTeX name string NAME."
+  (let ((name (string-trim name)))
+    (cond
+     ;; Corporate author, e.g. {{OpenAI}}
+     ((string-match "\\`{\\(.*\\)}\\'" name)
+      (match-string 1 name))
+     ((string-match "\\`\\([^,]+\\)," name)
+      (string-trim (match-string 1 name)))
+     ((car (last (split-string name "[ \t]+" t)))))))
+
+(defun my/bibtex--field (entry name)
+  "Return the value of field NAME in BibTeX ENTRY, case-insensitively."
+  (cdr (assoc-string name entry 'case-fold)))
+
+(defun my/bibtex--creator (entry)
+  "Return a Zotero-style first-creator string for BibTeX ENTRY."
+  (let* ((field (or (my/bibtex--field entry "author")
+                    (my/bibtex--field entry "editor")))
+         (names (and field
+                     (split-string field "[ \t\n]+[Aa][Nn][Dd][ \t\n]+" t)))
+         (last-names (mapcar (lambda (n)
+                               (my/bibtex--plain-text
+                                (my/bibtex--author-last-name n)))
+                             names)))
+    (cond ((null last-names) nil)
+          ((= (length last-names) 1) (car last-names))
+          ((= (length last-names) 2)
+           (concat (nth 0 last-names) " and " (nth 1 last-names)))
+          (t (concat (car last-names) " et al.")))))
+
+(defun my/bibtex--entry-year (entry)
+  "Return the year recorded in ENTRY, or nil."
+  (or (my/bibtex--field entry "year")
+      (let ((date (my/bibtex--field entry "date")))
+        (and date (string-match "[0-9]\\{4\\}" date) (match-string 0 date)))))
+
+(defun my/bibtex--truncate-bytes (s max)
+  "Trim S to at most MAX bytes without splitting a character."
+  (let ((s s)
+        (max (max 1 max)))
+    (while (> (string-bytes s) max)
+      (setq s (substring s 0 (1- (length s)))))
+    (string-trim-right s "[ \t\n\r.]+")))
+
+(defun my/bibtex--zotero-filename (entry)
+  "Return a Zotero-style .pdf file name for BibTeX ENTRY."
+  (let* ((creator (my/bibtex--creator entry))
+         (year (my/bibtex--entry-year entry))
+         (title (my/bibtex--plain-text
+                 (or (my/bibtex--field entry "title")
+                     (my/bibtex--field entry "=key=")
+                     "Untitled")))
+         (parts (delq nil (mapcar (lambda (s)
+                                    (and s (not (string-empty-p s)) s))
+                                  (list creator year title))))
+         (base (mapconcat #'identity parts " - "))
+         (base (my/bibtex--truncate-bytes base (- 255 (string-bytes ".pdf")))))
+    (concat base ".pdf")))
+
+(defun my/bibtex--set-field (field value)
+  "Set FIELD to VALUE in the BibTeX entry at point.
+VALUE is inserted verbatim, including its delimiters."
+  (save-excursion
+    (bibtex-beginning-of-entry)
+    (let ((bounds (bibtex-search-forward-field field t)))
+      (cond
+       (bounds
+        (goto-char (bibtex-start-of-text-in-field bounds))
+        (delete-region (bibtex-start-of-text-in-field bounds)
+                       (bibtex-end-of-text-in-field bounds))
+        (insert value))
+       (t
+        (let* ((close (progn (goto-char (bibtex-end-of-entry))
+                             (1- (point))))
+               (insert-pos (progn (goto-char close)
+                                  (skip-chars-backward " \t\n")
+                                  (point))))
+          (delete-region insert-pos close)
+          (goto-char insert-pos)
+          (unless (eq (char-before) ?,) (insert ","))
+          (insert "\n  " field " = " value "\n")))))))
+
+(defun my/bibtex--entry-pdf (entry key)
+  "Return the PDF path associated with BibTeX ENTRY with citekey KEY."
+  (let ((path (or (let ((bibtex-completion-pdf-field "file"))
+                    (bibtex-completion-find-pdf-in-field entry))
+                  (bibtex-completion-find-pdf-in-library key))))
+    (cond ((null path) nil)
+          ((listp path) (car path))
+          (t path))))
+
+(defun my/bibtex--read-pdf-file ()
+  "Ask for a PDF, starting in ~/Downloads when it exists."
+  (let ((dir (if (file-directory-p "~/Downloads")
+                 (expand-file-name "~/Downloads/")
+               default-directory)))
+    (expand-file-name (read-file-name "PDF file: " dir nil t))))
+
+(defun my/bibtex-rename-pdf-at-point (&optional choose-file)
+  "Rename the PDF of the entry at point to a Zotero-style name.
+The name is derived from author, year, and title, and the `file'
+field is updated.  With a prefix argument, prompt for the PDF file
+to use instead of the one already associated with the entry."
+  (interactive "P")
+  (unless (derived-mode-p 'bibtex-mode)
+    (user-error "Not in a BibTeX buffer"))
+  (save-excursion
+    (bibtex-beginning-of-entry)
+    (unless (looking-at-p "@")
+      (user-error "Point is not in a BibTeX entry"))
+    (let* ((entry (bibtex-parse-entry t))
+           (key (my/bibtex--field entry "=key="))
+           (dir (or (car (flatten-list bibtex-completion-library-path))
+                    (user-error "Set `bibtex-completion-library-path' first")))
+           (dir (file-name-as-directory (expand-file-name dir)))
+           (source (if choose-file
+                       (my/bibtex--read-pdf-file)
+                     (or (my/bibtex--entry-pdf entry key)
+                         (my/bibtex--read-pdf-file))))
+           (target (expand-file-name (my/bibtex--zotero-filename entry) dir)))
+      (unless (file-readable-p source)
+        (user-error "Cannot read %s" source))
+      (make-directory dir t)
+      (unless (file-equal-p source target)
+        (when (and (file-exists-p target)
+                   (not (y-or-n-p (format "%s exists; overwrite? " target))))
+          (user-error "Cancelled"))
+        (rename-file source target t)
+        (message "Renamed to %s" (file-name-nondirectory target)))
+      (my/bibtex--set-field "file" (format "{%s}" target))
+      (save-buffer)
+      target)))
+
+(defun my/zotra-download-attachment-for-current-entry ()
+  "Download this entry's PDF under a Zotero-style name."
+  (interactive)
+  (unless (derived-mode-p 'bibtex-mode)
+    (user-error "Not in a BibTeX buffer"))
+  (save-excursion
+    (bibtex-beginning-of-entry)
+    (unless (looking-at-p "@")
+      (user-error "Point is not in a BibTeX entry"))
+    (let* ((entry (bibtex-parse-entry t))
+           (dir (or (car (flatten-list bibtex-completion-library-path))
+                    (user-error "Set `bibtex-completion-library-path' first")))
+           (name (my/bibtex--zotero-filename entry))
+           (file (zotra-download-attachment
+                  (my/bibtex--field entry "url") dir name)))
+      (when file
+        (my/bibtex--set-field "file" (format "{%s}" (expand-file-name file)))
+        (save-buffer))
+      file)))
+
+(defun my/ivy-bibtex--keys (candidates)
+  "Return the citekeys in ivy-bibtex CANDIDATES."
+  (if (consp (car candidates))
+      (mapcar (lambda (c) (cdr (assoc "=key=" (cdr c)))) candidates)
+    (list (cdr (assoc "=key=" (cdr candidates))))))
+
+(defun my/ivy-bibtex-rename-pdf (candidates)
+  "Rename the PDFs of the selected ivy-bibtex CANDIDATES."
+  (dolist (key (my/ivy-bibtex--keys candidates))
+    (bibtex-completion-show-entry (list key))
+    (my/bibtex-rename-pdf-at-point)))
+
+(defun my/ivy-bibtex-download-attachment (candidates)
+  "Download the PDFs of the selected ivy-bibtex CANDIDATES."
+  (dolist (key (my/ivy-bibtex--keys candidates))
+    (bibtex-completion-show-entry (list key))
+    (my/zotra-download-attachment-for-current-entry)))
+
+(with-eval-after-load 'ivy-bibtex
+  (ivy-add-actions 'ivy-bibtex
+                   '(("R" my/ivy-bibtex-rename-pdf
+                      "Rename PDF to a Zotero-style name")
+                     ("D" my/ivy-bibtex-download-attachment
+                      "Download PDF into the library"))))
 
 
 ;; (use-package org-transclusion

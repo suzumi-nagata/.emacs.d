@@ -631,6 +631,149 @@ plugin understands."
             (replace-match value t t)))
         (save-buffer))))
 
+  (defun my/obsidian-course-names ()
+    "Return the names of the course notes under `Courses/' in the vault."
+    (let ((dir (expand-file-name "Courses" obsidian-directory)))
+      (when (file-directory-p dir)
+        (sort (mapcar #'file-name-base
+                      (directory-files dir t "\\`[^.#].*\\.md\\'"))
+              #'string<))))
+
+  (defun my/reading-unit-slug (string)
+    "Return STRING as a lowercase, filename-safe unit id."
+    (let ((slug (downcase (string-trim string))))
+      (setq slug (replace-regexp-in-string "[^a-z0-9._-]+" "-" slug))
+      (setq slug (replace-regexp-in-string "\\`[-._]+\\|[-._]+\\'" "" slug))
+      (if (string-empty-p slug) "unit" slug)))
+
+  ;; Capture templates, in the spirit of `org-capture'.  `C-c n ç' prompts
+  ;; for one of these, asks for a title, and stamps a new note from the
+  ;; matching file in `templates/'.  The first entry is the default, so RET
+  ;; at the prompt keeps the old plain-note behaviour.
+  (defvar my/obsidian-capture-templates
+    '((:name "Permanent note" :template "note.md" :directory "Notes")
+      (:name "Course" :template "course.md" :directory "Courses")
+      (:name "Grimoire entry" :template "grimoire-entry.md"
+        :directory "SRS Grimoire" :number t)
+      (:name "Grimoire pre-op" :template "grimoire-pre-op.md"
+        :directory "SRS Grimoire" :number t)
+      (:name "Grimoire recovery" :template "grimoire-recovery.md"
+        :directory "SRS Grimoire" :number t)
+      (:name "Grimoire ritual" :template "grimoire-ritual.md"
+        :directory "SRS Grimoire" :number t))
+    "Templates offered by `my/obsidian-capture'.
+Each entry is a plist with a display :name, the :template file in
+`obsidian-templates-directory', and the target :directory.  With
+:number non-nil the note is named NNN-slug.md and its title is
+prefixed with the entry number (used by the SRS Grimoire).")
+
+  (defun my/obsidian--capture-entry ()
+    "Prompt for a capture template and return its plist."
+    (let* ((choices (mapcar (lambda (entry)
+                              (cons (plist-get entry :name) entry))
+                            my/obsidian-capture-templates))
+           (default (plist-get (car my/obsidian-capture-templates) :name)))
+      (cdr (assoc (completing-read "Capture: " choices nil t nil nil default)
+                  choices))))
+
+  (defun my/obsidian--next-grimoire-number (dir)
+    "Return the next free grimoire entry number for DIR."
+    (let ((number 0))
+      (when (file-directory-p dir)
+        (dolist (file (directory-files dir t "\\`[0-9]+-.*\\.md\\'"))
+          (setq number (max number
+                            (string-to-number (file-name-nondirectory file))))))
+      (1+ number)))
+
+  (defun my/obsidian--insert-template (template title)
+    "Insert TEMPLATE at point, substituting TITLE, date and time."
+    (let ((text (with-temp-buffer
+                  (insert-file-contents template)
+                  (buffer-string)))
+          (date (format-time-string "%Y-%m-%d"))
+          (time (format-time-string "%H:%M:%S")))
+      (dolist (pair `(("{{title}}" . ,title)
+                      ("{{date}}" . ,date)
+                      ("{{time}}" . ,time)))
+        (setq text (replace-regexp-in-string
+                    (regexp-quote (car pair)) (cdr pair) text t t)))
+      (goto-char (point-min))
+      (insert text)))
+
+  (defun my/obsidian-capture ()
+    "Create a new vault note from a template, like `org-capture'."
+    (interactive)
+    (let* ((entry (my/obsidian--capture-entry))
+           (title (string-trim (read-from-minibuffer "Title: ")))
+           (dir (expand-file-name (plist-get entry :directory) obsidian-directory))
+           (template (expand-file-name
+                      (concat obsidian-templates-directory "/"
+                              (plist-get entry :template))
+                      obsidian-directory))
+           (number (and (plist-get entry :number)
+                        (my/obsidian--next-grimoire-number dir)))
+           (note-title (if number (format "%03d - %s" number title) title))
+           (file (expand-file-name
+                  (if number
+                      (format "%03d-%s.md" number (my/reading-unit-slug title))
+                    (concat title ".md"))
+                  dir)))
+      (when (string-empty-p title)
+        (user-error "A title is required"))
+      (when (file-exists-p file)
+        (user-error "Note already exists: %s"
+                    (file-relative-name file obsidian-directory)))
+      (make-directory dir t)
+      (with-current-buffer (find-file file)
+        (my/obsidian--insert-template template note-title)
+        (save-buffer))
+      (message "Created %s" (file-relative-name file obsidian-directory))))
+
+  (defun my/citar-create-unit-note (key course unit title)
+    "Create or open a reading unit note for KEY.
+COURSE is the course note's file name without extension, or an
+empty string for a source that is not part of a course.  UNIT is
+the unit id (e.g. \"ch03\"), TITLE its human-readable title.  The
+note goes to `Reading/<citekey>--<unit>.md', stamped from
+`templates/unit.md'."
+    (interactive
+     (progn
+       (require 'citar)
+       (let* ((key (citar-select-ref))
+              (course (completing-read "Course (RET for none): "
+                                       (my/obsidian-course-names)
+                                       nil nil nil nil ""))
+              (unit (read-string "Unit id (e.g. ch03, lec03): "))
+              (title (read-string "Unit title: " unit)))
+         (list key course unit title))))
+    (when (string-empty-p unit)
+      (user-error "A unit id is required"))
+    (let* ((unit (my/reading-unit-slug unit))
+           (course (string-trim course))
+           (dir (expand-file-name "Reading" obsidian-directory))
+           (file (expand-file-name (concat key "--" unit ".md") dir))
+           (template (expand-file-name "templates/unit.md" obsidian-directory))
+           (fields `(("citekey" . ,key)
+                     ("title" . ,title)
+                     ("course" . ,course)
+                     ("unit" . ,unit))))
+      (make-directory dir t)
+      (if (file-exists-p file)
+          (find-file file)
+        (with-current-buffer (find-file file)
+          (insert-file-contents template)
+          (pcase-dolist (`(,placeholder . ,value) fields)
+            (goto-char (point-min))
+            (while (search-forward (format "{{%s}}" placeholder) nil t)
+              (replace-match value t t)))
+          ;; The course is optional; leave a plain source line when absent.
+          (when (string-empty-p course)
+            (goto-char (point-min))
+            (when (search-forward " · Course: [[]]" nil t)
+              (replace-match "" t t)))
+          (save-buffer)
+          (message "Created %s" (file-relative-name file obsidian-directory))))))
+
   (use-package citar :straight t
     :custom
     (citar-bibliography '("~/garden/content/bibliography.bib"))
@@ -646,8 +789,9 @@ plugin understands."
   :bind (:map obsidian-mode-map
               ;; Semantic vault search via qmd
               ("C-c n n" . obsidian-qmd-search)
-              ;; New permanent note, stamped from templates/note.md
-              ("C-c n ç" . my/obsidian-new-note)
+              ;; New note through a capture-template prompt (default:
+              ;; templates/note.md)
+              ("C-c n ç" . my/obsidian-capture)
               ;; New literature note for a citekey, stamped from
               ;; templates/literature.md into Literature/
               ("C-c n r" . citar-create-note)
@@ -661,6 +805,7 @@ plugin understands."
               ;; Follow a backlink for the current file
               ("C-c n b" . obsidian-backlink-jump)
               ("C-c n k" . citar-insert-citation)
+              ("C-c n l" . obsidian-toggle-backlinks-panel)
               ))
 
 
