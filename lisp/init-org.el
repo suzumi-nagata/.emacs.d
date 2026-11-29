@@ -343,7 +343,11 @@
          ("C-c n i" . org-roam-node-insert)
          ("C-c n c" . org-roam-capture)
          ;; Dailies
-         ("C-c n j" . org-roam-dailies-capture-today))
+         ("C-c n j" . org-roam-dailies-capture-today)
+         ;; Periodic reviews
+         ("C-c n w" . my/org-roam-weekly-review)
+         ("C-c n m" . my/org-roam-monthly-review)
+         ("C-c n y" . my/org-roam-yearly-review))
 
   :config
   ;; bindings ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -359,6 +363,229 @@
 
 \n")
            :unnarrowed t)))
+  ;; periodic reviews ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+  (defvar my/org-roam-review-capture-templates
+    '(("w" "weekly review" entry
+       "* %t %?"
+       :if-new (file+head "%<%G-W%V>.org"
+                          "#+TITLE: Week %<%V>, %<%G>
+#+FILETAGS: Journal Review
+
+")
+       :unnarrowed t)
+
+      ("m" "monthly review" entry
+       "* %t %?"
+       :if-new (file+head "%<%Y-%m>.org"
+                          "#+TITLE: %<%B %Y>
+#+FILETAGS: Journal Review
+
+")
+       :unnarrowed t)
+
+      ("y" "yearly review" entry
+       "* %t %?"
+       :if-new (file+head "%<%Y>.org"
+                          "#+TITLE: %<%Y>
+#+FILETAGS: Journal Review
+
+")
+       :unnarrowed t))
+    "Capture templates for weekly, monthly and yearly journal reviews.
+Notes are created in `org-roam-dailies-directory'.")
+
+  (defun my/org-roam-review-capture (key &optional goto)
+    "Capture a journal review entry using template KEY.
+With GOTO non-nil, visit the note without creating an entry."
+    (require 'org-roam-dailies)
+    (let ((org-roam-directory
+           (expand-file-name org-roam-dailies-directory org-roam-directory)))
+      (org-roam-capture- :keys key
+                         :goto (when goto '(4))
+                         :node (org-roam-node-create)
+                         :templates my/org-roam-review-capture-templates))
+    (when goto (run-hooks 'org-roam-dailies-find-file-hook)))
+
+  ;; review rollups ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+  (defun my/org-roam--review-directory ()
+    "Return the absolute directory holding journal notes."
+    (expand-file-name org-roam-dailies-directory org-roam-directory))
+
+  (defun my/org-roam--review-path (name)
+    "Return the absolute path of the journal note called NAME."
+    (expand-file-name name (my/org-roam--review-directory)))
+
+  (defun my/org-roam--rollup-container-p (headline)
+    "Non-nil when HEADLINE is a rollup container."
+    (let ((value (org-element-property :ROLLUP headline)))
+      (and value (string= "t" (downcase (string-trim value))))))
+
+  (defun my/org-roam--demote-headlines (text levels)
+    "Return TEXT with every Org headline demoted by LEVELS levels."
+    (with-temp-buffer
+      (insert text)
+      (org-mode)
+      (dolist (pos (sort (org-element-map
+                             (org-element-parse-buffer) 'headline
+                           (lambda (headline)
+                             (org-element-property :begin headline)))
+                         #'>))
+        (goto-char pos)
+        (insert (make-string levels ?*)))
+      (buffer-substring-no-properties (point-min) (point-max))))
+
+  (defun my/org-roam--review-entries (file)
+    "Return the top-level entries of FILE, demoted for inclusion in a rollup.
+Rollup containers are skipped so entries are never copied up twice."
+    (with-current-buffer (find-file-noselect file t)
+      (save-restriction
+        (widen)
+        (let ((tree (org-element-parse-buffer))
+              entries)
+          (org-element-map tree 'headline
+            (lambda (headline)
+              (when (and (= 1 (org-element-property :level headline))
+                         (not (my/org-roam--rollup-container-p headline)))
+                (push (my/org-roam--demote-headlines
+                       (buffer-substring-no-properties
+                        (org-element-property :begin headline)
+                        (org-element-property :end headline))
+                       2)
+                      entries))
+              nil)
+            nil t)
+          (mapconcat #'identity (nreverse entries) "\n\n")))))
+
+  (defun my/org-roam--review-rollup (what sources)
+    "Build a rollup section from SOURCES.
+WHAT names the source level, e.g. \"dailies\".  SOURCES is a list of
+\(LABEL . FILE) pairs.  Return nil when there is nothing to roll up."
+    (let (sections)
+      (dolist (source sources)
+        (let ((entries (my/org-roam--review-entries (cdr source))))
+          (unless (string-match-p "\\`[ \t\n]*\\'" entries)
+            (push (concat "** " (car source) "\n" entries) sections))))
+      (when sections
+        (concat "* Rollup from " what " (delete after reviewing)\n"
+                "  :PROPERTIES:\n"
+                "  :ROLLUP: t\n"
+                "  :END:\n\n"
+                (mapconcat #'identity (nreverse sections) "\n\n")
+                "\n"))))
+
+  (defun my/org-roam--ensure-review-file (name title rollup)
+    "Create review note NAME with TITLE and ROLLUP body if it does not exist.
+Return the absolute file path."
+    (let ((path (my/org-roam--review-path name)))
+      (unless (file-exists-p path)
+        (make-directory (file-name-directory path) t)
+        (with-current-buffer (find-file-noselect path)
+          (unless (derived-mode-p 'org-mode)
+            (org-mode))
+          (insert "#+TITLE: " title "\n"
+                  "#+FILETAGS: Journal Review\n\n"
+                  (or rollup ""))
+          (save-buffer)))
+      path))
+
+  (defun my/org-roam--add-days (time days)
+    "Return TIME shifted by DAYS calendar days."
+    (let ((decoded (decode-time time)))
+      (setf (decoded-time-day decoded) (+ (decoded-time-day decoded) days))
+      (encode-time decoded)))
+
+  (defun my/org-roam--iso-week-monday (year week)
+    "Return the time of the Monday of ISO WEEK in YEAR."
+    (let* ((jan4 (encode-time 0 0 0 4 1 year))
+           (dow (string-to-number (format-time-string "%u" jan4))))
+      (my/org-roam--add-days jan4 (+ (- 1 dow) (* 7 (1- week))))))
+
+  (defun my/org-roam--week-days (&optional time)
+    "Return the seven day times of the ISO week containing TIME."
+    (let* ((time (or time (current-time)))
+           (dow (string-to-number (format-time-string "%u" time)))
+           (monday (my/org-roam--add-days time (- 1 dow))))
+      (mapcar (lambda (offset)
+                (my/org-roam--add-days monday offset))
+              (number-sequence 0 6))))
+
+  (defun my/org-roam--daily-sources (&optional time)
+    "Return (LABEL . FILE) pairs for the daily notes in TIME's week."
+    (delq nil
+          (mapcar (lambda (day)
+                    (let ((file (my/org-roam--review-path
+                                 (format-time-string "%Y-%m-%d.org" day))))
+                      (when (file-exists-p file)
+                        (cons (format-time-string "%A, %d %B %Y" day) file))))
+                  (my/org-roam--week-days time))))
+
+  (defun my/org-roam--weekly-sources (&optional time)
+    "Return (LABEL . FILE) pairs for weekly notes in TIME's month.
+A week belongs to the month containing its Thursday."
+    (let* ((time (or time (current-time)))
+           (target (format-time-string "%Y-%m" time))
+           sources)
+      (dolist (file (directory-files
+                     (my/org-roam--review-directory) t
+                     "\\`[0-9]\\{4\\}-W[0-9]\\{2\\}\\.org\\'"))
+        (let* ((name (file-name-nondirectory file))
+               (year (string-to-number (substring name 0 4)))
+               (week (string-to-number (substring name 6 8)))
+               (thursday (my/org-roam--add-days
+                          (my/org-roam--iso-week-monday year week) 3)))
+          (when (equal target (format-time-string "%Y-%m" thursday))
+            (push (cons (format-time-string "Week %V, %G" thursday) file)
+                  sources))))
+      (sort sources (lambda (a b) (string< (cdr a) (cdr b))))))
+
+  (defun my/org-roam--monthly-sources (&optional time)
+    "Return (LABEL . FILE) pairs for monthly notes in TIME's year."
+    (let* ((time (or time (current-time)))
+           (year (string-to-number (format-time-string "%Y" time)))
+           sources)
+      (dotimes (i 12)
+        (let* ((month (1+ i))
+               (file (my/org-roam--review-path
+                      (format "%04d-%02d.org" year month))))
+          (when (file-exists-p file)
+            (push (cons (format-time-string
+                         "%B %Y" (encode-time 0 0 0 1 month year))
+                        file)
+                  sources))))
+      (nreverse sources)))
+
+  (defun my/org-roam-weekly-review (&optional goto)
+    "Capture an entry in this week's review note.
+When the note is created, this week's daily entries are joined into a
+rollup.  With a prefix argument, visit the note without creating an entry."
+    (interactive "P")
+    (my/org-roam--ensure-review-file
+     (format-time-string "%G-W%V.org")
+     (format-time-string "Week %V, %G")
+     (my/org-roam--review-rollup "dailies" (my/org-roam--daily-sources)))
+    (my/org-roam-review-capture "w" goto))
+
+  (defun my/org-roam-monthly-review (&optional goto)
+    "Capture an entry in this month's review note.
+When the note is created, this month's weekly entries are joined into a
+rollup.  With a prefix argument, visit the note without creating an entry."
+    (interactive "P")
+    (my/org-roam--ensure-review-file
+     (format-time-string "%Y-%m.org")
+     (format-time-string "%B %Y")
+     (my/org-roam--review-rollup "weeklies" (my/org-roam--weekly-sources)))
+    (my/org-roam-review-capture "m" goto))
+
+  (defun my/org-roam-yearly-review (&optional goto)
+    "Capture an entry in this year's review note.
+When the note is created, this year's monthly entries are joined into a
+rollup.  With a prefix argument, visit the note without creating an entry."
+    (interactive "P")
+    (my/org-roam--ensure-review-file
+     (format-time-string "%Y.org")
+     (format-time-string "%Y")
+     (my/org-roam--review-rollup "monthlies" (my/org-roam--monthly-sources)))
+    (my/org-roam-review-capture "y" goto))
   ;; templates ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
   ;; Normal templates
   (setq org-roam-capture-templates
