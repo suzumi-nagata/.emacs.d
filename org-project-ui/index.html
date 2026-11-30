@@ -6,57 +6,103 @@
 <title>Org Project UI — Mission Control</title>
 <style>
   :root {
-    --bg: #0f111a;
-    --bg-elev: #161926;
-    --bg-card: #1b1f30;
-    --bg-hover: #242940;
-    --border: #2a3049;
-    --text: #e6e9f5;
-    --text-muted: #8f98b8;
-    --text-dim: #646d8c;
-    --accent: #7c8cff;
+    /* Hugo blog (mana theme) — Nebula Glass Dark Palette */
+    --bg: #020617;
+    --bg-elev: #0b1124;
+    --bg-card: rgba(15, 23, 42, 0.72);
+    --bg-solid: #0f172a;
+    --bg-hover: rgba(255, 255, 255, 0.08);
+    --border: rgba(255, 255, 255, 0.11);
+    --text: #f1f5f9;
+    --text-muted: #cbd5e1;
+    --text-dim: #94a3b8;
+    --accent: #b063e0;
+    --accent-hover: #c485f6;
+    --accent-light: #dbabff;
     --green: #34d399;
-    --yellow: #fbbf24;
+    --yellow: #ffdd00;
     --red: #f87171;
-    --pink: #f472b6;
-    --sky: #38bdf8;
-    --purple: #a78bfa;
-    --shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+    --pink: #dbabff;
+    --sky: #00e5ff;
+    --purple: #c485f6;
+    --shadow: 0 10px 24px -3px rgba(0, 0, 0, 0.5);
     --radius: 12px;
-    --font: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
-    --mono: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, monospace;
+    --font: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --font-heading: "Space Grotesk", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   }
 
   [data-theme="light"] {
-    --bg: #f4f6fb;
-    --bg-elev: #ffffff;
-    --bg-card: #ffffff;
-    --bg-hover: #eef1f8;
-    --border: #dfe4f0;
-    --text: #181c2e;
-    --text-muted: #58617d;
-    --text-dim: #8a94b0;
-    --accent: #4f46e5;
-    --green: #059669;
-    --yellow: #d97706;
-    --red: #dc2626;
-    --pink: #db2777;
-    --sky: #0284c7;
-    --purple: #7c3aed;
-    --shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+    /* Hugo blog (mana theme) — Rosé Pine Dawn Light Palette */
+    --bg: #faf4ed;
+    --bg-elev: #fffaf3;
+    --bg-card: rgba(255, 250, 243, 0.78);
+    --bg-solid: #fffaf3;
+    --bg-hover: rgba(242, 233, 225, 0.75);
+    --border: rgba(121, 117, 147, 0.22);
+    --text: #34304f;
+    --text-muted: #595575;
+    --text-dim: #79758f;
+    --accent: #125672;
+    --accent-hover: #1a5168;
+    --accent-light: #3e747e;
+    --green: #286983;
+    --yellow: #ea9d34;
+    --red: #b4637a;
+    --pink: #b4637a;
+    --sky: #3e747e;
+    --purple: #6d5988;
+    --shadow: 0 10px 20px -4px rgba(52, 48, 79, 0.09);
   }
 
   * { box-sizing: border-box; }
 
   body {
     margin: 0;
-    background: var(--bg);
+    background-color: var(--bg);
+    background-image: radial-gradient(
+      circle at center,
+      rgba(30, 58, 138, 0.3) 0%,
+      rgba(15, 23, 42, 0.5) 40%,
+      var(--bg) 100%
+    );
+    background-attachment: fixed;
     color: var(--text);
     font-family: var(--font);
     font-size: 14px;
-    line-height: 1.45;
+    line-height: 1.5;
     min-height: 100vh;
+    position: relative;
+    transition: background-color 0.25s ease, color 0.25s ease;
   }
+
+  [data-theme="light"] body {
+    background-color: #faf4ed;
+    background-image: radial-gradient(
+      circle at center,
+      rgba(215, 130, 126, 0.14) 0%,
+      rgba(255, 250, 243, 0.35) 40%,
+      #faf4ed 100%
+    );
+  }
+
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 400 400' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-size: 400px 400px;
+    opacity: 0.04;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  main, .clock-banner {
+    position: relative;
+    z-index: 1;
+  }
+
+  h1, h2, h3 { font-family: var(--font-heading); }
 
   button, input, select {
     font-family: inherit;
@@ -64,13 +110,24 @@
     color: inherit;
   }
 
+  select option {
+    background: var(--bg-solid);
+    color: var(--text);
+  }
+
+  .panel, .project-card, .kpi-card, .kanban-col, .dilation-hero {
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+
   /* Header */
   header {
     position: sticky;
     top: 0;
     z-index: 30;
-    background: color-mix(in srgb, var(--bg-elev) 90%, transparent);
-    backdrop-filter: blur(12px);
+    background: color-mix(in srgb, var(--bg-elev) 78%, transparent);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
     border-bottom: 1px solid var(--border);
     padding: 12px 24px;
     display: flex;
@@ -678,6 +735,8 @@
     position: fixed;
     inset: 0;
     background: rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
     display: none;
     align-items: center;
     justify-content: center;
@@ -688,7 +747,7 @@
   .modal-backdrop.open { display: flex; }
 
   .modal {
-    background: var(--bg-card);
+    background: var(--bg-solid);
     border: 1px solid var(--border);
     border-radius: 14px;
     width: 100%;
@@ -720,7 +779,7 @@
     position: fixed;
     bottom: 20px;
     right: 20px;
-    background: var(--bg-card);
+    background: var(--bg-solid);
     border: 1px solid var(--accent);
     color: var(--text);
     padding: 10px 14px;
