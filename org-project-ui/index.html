@@ -903,6 +903,65 @@
   </form>
 </div>
 
+<!-- Edit Modal -->
+<div id="editModal" class="modal-backdrop">
+  <form id="editForm" class="modal">
+    <h3 id="editModalTitle">Edit Item</h3>
+    <div class="field">
+      <label for="editTitle">Title</label>
+      <input id="editTitle" type="text" required />
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+      <div class="field">
+        <label for="editState">State</label>
+        <select id="editState"></select>
+      </div>
+      <div class="field">
+        <label for="editPrio">Priority</label>
+        <select id="editPrio">
+          <option value="">None</option>
+          <option value="A">[#A] High</option>
+          <option value="B">[#B] Medium</option>
+          <option value="C">[#C] Normal</option>
+          <option value="D">[#D] Low</option>
+          <option value="E">[#E] Someday</option>
+        </select>
+      </div>
+    </div>
+    <div class="field">
+      <label for="editTags">Tags (comma-separated)</label>
+      <input id="editTags" type="text" placeholder="e.g. crypto, lattices" />
+    </div>
+    <div id="editWritingFields" style="display:flex;flex-direction:column;gap:12px;">
+      <div class="field">
+        <label for="editBlogTarget">Blog Target</label>
+        <select id="editBlogTarget">
+          <option value="hugo">📝 Hugo Blog (Org → ox-hugo)</option>
+          <option value="garden">🌿 Quartz Garden (Markdown)</option>
+        </select>
+      </div>
+      <div class="field" id="editSourceField">
+        <label for="editSource">Org Source Path (:SOURCE:)</label>
+        <input id="editSource" type="text" placeholder="~/Org/roam/..." />
+      </div>
+    </div>
+    <div id="editTaskFields" style="display:flex;flex-direction:column;gap:12px;">
+      <div class="field">
+        <label for="editEffort">Effort (e.g. 1:00)</label>
+        <input id="editEffort" type="text" placeholder="1:00" />
+      </div>
+    </div>
+    <div class="field" id="editGardenField">
+      <label for="editGarden">Quartz Note / Folder Path (:GARDEN:)</label>
+      <input id="editGarden" type="text" placeholder="~/garden/content/..." />
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn" id="btnCancelEdit">Cancel</button>
+      <button type="submit" class="btn btn-primary">Save Changes</button>
+    </div>
+  </form>
+</div>
+
 <div id="toast" class="toast"></div>
 
 <script>
@@ -1193,9 +1252,11 @@
       return;
     }
 
-    grid.innerHTML = projects.map((p) => {
+    grid.innerHTML = projects.map((p, pIdx) => {
       const pct = p.total ? Math.round((p.done / p.total) * 100) : 0;
-      const visibleTasks = (p.tasks || []).filter(t => showDone || (t.stateType !== "done" && t.stateType !== "cxld"));
+      const visibleTasks = (p.tasks || [])
+        .map((t, tIdx) => ({ ...t, _idx: tIdx }))
+        .filter(t => showDone || (t.stateType !== "done" && t.stateType !== "cxld"));
       return `
         <article class="project-card">
           <div class="project-accent" style="background:${esc(p.color)}"></div>
@@ -1232,6 +1293,7 @@
                   <div class="task-actions">
                     ${t.effort ? `<span class="badge" style="font-size:10px;">${esc(t.effort)}</span>` : ""}
                     ${t.garden ? `<button class="icon-btn" data-garden-path="${esc(t.garden)}" title="Open linked Quartz note">🌿</button>` : ""}
+                    <button class="icon-btn" data-edit-kind="project" data-edit-proj="${pIdx}" data-edit-idx="${t._idx}" title="Edit task">✎</button>
                     <button class="icon-btn" data-clock-file="${esc(t.file)}" data-clock-line="${t.line}" data-clock-title="${esc(t.title)}" title="Clock in">▶</button>
                     <button class="icon-btn" data-jump-file="${esc(t.file)}" data-jump-line="${t.line}" data-jump-title="${esc(t.title)}" title="Jump in Emacs">↗</button>
                   </div>
@@ -1259,7 +1321,7 @@
   });
 
   function renderWriting() {
-    const allItems = state.writing || [];
+    const allItems = (state.writing || []).map((w, idx) => ({ ...w, _idx: idx }));
     const items = writingFilter === "all"
       ? allItems
       : allItems.filter(w => (w.target || "garden") === writingFilter);
@@ -1291,7 +1353,10 @@
               ${w.tags && w.tags.length ? `<div class="kanban-card-tags">${w.tags.map(tg => `<span class="tag-chip">#${esc(tg)}</span>`).join("")}</div>` : ""}
               <div class="kanban-card-foot">
                 ${draftBtn}
-                <button class="icon-btn" data-jump-file="${esc(w.file)}" data-jump-line="${w.line}" data-jump-title="${esc(w.title)}" title="Jump to writing.org">↗</button>
+                <div style="display:flex;gap:2px;">
+                  <button class="icon-btn" data-edit-kind="writing" data-edit-idx="${w._idx}" title="Edit card">✎</button>
+                  <button class="icon-btn" data-jump-file="${esc(w.file)}" data-jump-line="${w.line}" data-jump-title="${esc(w.title)}" title="Jump to writing.org">↗</button>
+                </div>
               </div>
             </div>
             `;
@@ -1303,11 +1368,13 @@
 
   function renderReadingAndInbox() {
     const prioOrder = { A: 1, B: 2, C: 3, D: 4, E: 5, "": 6 };
-    const reading = [...(state.reading || [])].sort((a, b) => {
-      const doneDiff = (a.stateType === "done" ? 1 : 0) - (b.stateType === "done" ? 1 : 0);
-      if (doneDiff !== 0) return doneDiff;
-      return (prioOrder[a.priority] || 6) - (prioOrder[b.priority] || 6);
-    });
+    const reading = (state.reading || [])
+      .map((r, idx) => ({ ...r, _idx: idx }))
+      .sort((a, b) => {
+        const doneDiff = (a.stateType === "done" ? 1 : 0) - (b.stateType === "done" ? 1 : 0);
+        if (doneDiff !== 0) return doneDiff;
+        return (prioOrder[a.priority] || 6) - (prioOrder[b.priority] || 6);
+      });
 
     document.getElementById("readingCount").textContent = `${reading.filter(r => r.stateType !== "done").length} open`;
     const rList = document.getElementById("readingList");
@@ -1318,6 +1385,7 @@
         <span class="task-title" data-jump-file="${esc(r.file)}" data-jump-line="${r.line}" data-jump-title="${esc(r.title)}">${esc(r.title)}</span>
         <div class="task-actions">
           ${r.citekey ? `<button class="btn btn-sm" data-read-citekey="${esc(r.citekey)}" title="Open/create literature note via citar">${r.noteExists ? "🌿 Note" : "+ Note"}</button>` : ""}
+          <button class="icon-btn" data-edit-kind="reading" data-edit-idx="${r._idx}" title="Edit item">✎</button>
           <button class="icon-btn" data-jump-file="${esc(r.file)}" data-jump-line="${r.line}" data-jump-title="${esc(r.title)}" title="Jump in Emacs">↗</button>
         </div>
       </div>
@@ -1326,12 +1394,15 @@
     const inbox = state.inbox || [];
     document.getElementById("inboxCount").textContent = `${inbox.length} open`;
     const iList = document.getElementById("inboxList");
-    iList.innerHTML = inbox.length ? inbox.slice(0, 15).map(it => `
+    iList.innerHTML = inbox.length ? inbox.slice(0, 15).map((it, idx) => `
       <div class="task-row state-${esc(it.stateType)}">
         ${stateSelectHtml(it, ORG_STATES)}
         ${it.priority ? `<span class="prio-pill prio-${esc(it.priority)}">${esc(it.priority)}</span>` : ""}
         <span class="task-title" data-jump-file="${esc(it.file)}" data-jump-line="${it.line}" data-jump-title="${esc(it.title)}">${esc(it.title)}</span>
-        <button class="icon-btn" data-jump-file="${esc(it.file)}" data-jump-line="${it.line}" data-jump-title="${esc(it.title)}" title="Jump in Emacs">↗</button>
+        <div class="task-actions">
+          <button class="icon-btn" data-edit-kind="inbox" data-edit-idx="${idx}" title="Edit item">✎</button>
+          <button class="icon-btn" data-jump-file="${esc(it.file)}" data-jump-line="${it.line}" data-jump-title="${esc(it.title)}" title="Jump in Emacs">↗</button>
+        </div>
       </div>
     `).join("") : `<div class="empty">Inbox zero! 🎉</div>`;
   }
@@ -1432,6 +1503,22 @@
         tags
       });
       showToast(`Opening Quartz note: ${draft.dataset.draftTitle}`);
+      return;
+    }
+
+    const editBtn = e.target.closest("[data-edit-kind]");
+    if (editBtn && state) {
+      const kind = editBtn.dataset.editKind;
+      const idx = Number(editBtn.dataset.editIdx);
+      let item = null;
+      if (kind === "writing") item = (state.writing || [])[idx];
+      else if (kind === "reading") item = (state.reading || [])[idx];
+      else if (kind === "inbox") item = (state.inbox || [])[idx];
+      else if (kind === "project") {
+        const p = (state.projects || [])[Number(editBtn.dataset.editProj)];
+        item = p && (p.tasks || [])[idx];
+      }
+      if (item) openEditModal(kind, item);
       return;
     }
 
@@ -1577,8 +1664,98 @@
     showToast(`Captured: ${title}`);
   });
 
+  // Edit Modal
+  const editModal = document.getElementById("editModal");
+  let editingCtx = null;
+
+  function syncEditTargetFields() {
+    if (!editingCtx) return;
+    const isWriting = editingCtx.kind === "writing";
+    const isHugo = isWriting && document.getElementById("editBlogTarget").value === "hugo";
+    document.getElementById("editWritingFields").classList.toggle("hidden", !isWriting);
+    document.getElementById("editTaskFields").classList.toggle("hidden", isWriting);
+    document.getElementById("editSourceField").classList.toggle("hidden", !isHugo);
+    document.getElementById("editGardenField").classList.toggle("hidden", isHugo || editingCtx.kind === "reading");
+  }
+
+  function openEditModal(kind, item) {
+    editingCtx = { kind, file: item.file, line: item.line, oldTitle: item.title };
+    const titleLabels = {
+      writing: "Edit Writing Card",
+      project: "Edit Project Task",
+      reading: "Edit Reading Item",
+      inbox: "Edit Inbox Item"
+    };
+    document.getElementById("editModalTitle").textContent = titleLabels[kind] || "Edit Item";
+    document.getElementById("editTitle").value = item.title || "";
+    const states = kind === "writing"
+      ? ["IDEA", "OUTLINE", "DRAFT", "EDIT", "PUBLISHED", "DROPPED"]
+      : (kind === "reading" ? READING_STATES : ORG_STATES);
+    const stateOpts = states.includes(item.state) ? states : [item.state, ...states];
+    const stateSel = document.getElementById("editState");
+    stateSel.innerHTML = stateOpts.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join("");
+    stateSel.value = item.state || stateOpts[0];
+    document.getElementById("editPrio").value = item.priority || "";
+    document.getElementById("editTags").value = (item.tags || []).join(", ");
+    document.getElementById("editBlogTarget").value = (item.target || "garden") === "hugo" ? "hugo" : "garden";
+    document.getElementById("editSource").value = item.source || "";
+    document.getElementById("editGarden").value = item.garden || "";
+    document.getElementById("editEffort").value = item.effort || "";
+    syncEditTargetFields();
+    editModal.classList.add("open");
+    document.getElementById("editTitle").focus();
+  }
+
+  function closeEditModal() {
+    editModal.classList.remove("open");
+    editingCtx = null;
+  }
+
+  document.getElementById("editBlogTarget").addEventListener("change", syncEditTargetFields);
+  document.getElementById("btnCancelEdit").addEventListener("click", closeEditModal);
+  editModal.addEventListener("click", (e) => { if (e.target === editModal) closeEditModal(); });
+
+  document.getElementById("editForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    if (!editingCtx) return;
+    const title = document.getElementById("editTitle").value.trim();
+    if (!title) return;
+    const tags = document.getElementById("editTags").value
+      .split(",").map(s => s.trim().replace(/^#/, "")).filter(Boolean);
+    const payload = {
+      type: "edit-task",
+      file: editingCtx.file,
+      line: editingCtx.line,
+      oldTitle: editingCtx.oldTitle,
+      title,
+      state: document.getElementById("editState").value,
+      priority: document.getElementById("editPrio").value,
+      tags
+    };
+    if (editingCtx.kind === "writing") {
+      const blogTarget = document.getElementById("editBlogTarget").value;
+      payload.target = blogTarget;
+      if (blogTarget === "hugo") {
+        payload.source = document.getElementById("editSource").value.trim();
+      } else {
+        payload.garden = document.getElementById("editGarden").value.trim();
+      }
+    } else {
+      payload.effort = document.getElementById("editEffort").value.trim();
+      if (editingCtx.kind !== "reading") {
+        payload.garden = document.getElementById("editGarden").value.trim();
+      }
+    }
+    send(payload);
+    closeEditModal();
+    showToast(`Saved: ${title}`);
+  });
+
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && modal.classList.contains("open")) closeCapture();
+    if (e.key === "Escape") {
+      if (modal.classList.contains("open")) closeCapture();
+      if (editModal.classList.contains("open")) closeEditModal();
+    }
   });
 
   connect();

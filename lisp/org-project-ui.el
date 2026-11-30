@@ -787,6 +787,72 @@ Files tagged with `project' in `#+FILETAGS:' are surfaced as active projects."
           (insert (format "* %s%s %s%s\n%s" state prio-str title tag-str props-str))))
       (save-buffer))))
 
+(defun org-project-ui--set-or-delete-prop (prop val)
+  "Set Org property PROP to VAL, or delete PROP when VAL is empty."
+  (let ((trimmed (string-trim (or val ""))))
+    (if (string-empty-p trimmed)
+        (org-delete-property prop)
+      (org-set-property prop trimmed))))
+
+(defun org-project-ui--action-edit-task (msg)
+  "Edit an existing Org heading's title, state, priority, tags, and properties."
+  (let* ((file (alist-get 'file msg))
+         (line (alist-get 'line msg))
+         (old-title (alist-get 'oldTitle msg))
+         (new-title (string-trim (or (alist-get 'title msg) "")))
+         (state (alist-get 'state msg))
+         (prio (alist-get 'priority msg))
+         (tags-present (assq 'tags msg))
+         (raw-tags (alist-get 'tags msg))
+         (effort-present (assq 'effort msg))
+         (effort (alist-get 'effort msg))
+         (target-present (assq 'target msg))
+         (target (alist-get 'target msg))
+         (garden-present (assq 'garden msg))
+         (garden (alist-get 'garden msg))
+         (source-present (assq 'source msg))
+         (source (alist-get 'source msg)))
+    (when (string-empty-p new-title)
+      (user-error "Title cannot be empty"))
+    (with-current-buffer (find-file-noselect (expand-file-name file))
+      (org-project-ui--goto-heading file line old-title)
+      ;; 1. Title
+      (org-edit-headline new-title)
+      ;; 2. State (non-blocking log)
+      (when (and state (not (string= (or (org-get-todo-state) "") state)))
+        (let ((orig-add-log (symbol-function 'org-add-log-setup)))
+          (cl-letf (((symbol-function 'org-add-log-setup)
+                     (lambda (&optional purpose st prev how extra)
+                       (funcall orig-add-log purpose st prev
+                                (if (eq how 'note) 'time how) extra))))
+            (org-todo (if (string-empty-p state) 'none state)))))
+      ;; 3. Priority
+      (when (assq 'priority msg)
+        (let ((p (string-trim (or prio ""))))
+          (if (string-empty-p p)
+              (org-priority 'remove)
+            (org-priority (string-to-char (upcase p))))))
+      ;; 4. Tags
+      (when tags-present
+        (let ((clean-tags
+               (delq nil
+                     (mapcar (lambda (tg)
+                               (let ((s (replace-regexp-in-string
+                                         "[^[:alnum:]_@#%]" "" (string-trim tg))))
+                                 (unless (string-empty-p s) s)))
+                             raw-tags))))
+          (org-set-tags clean-tags)))
+      ;; 5. Properties
+      (when effort-present
+        (org-project-ui--set-or-delete-prop "Effort" effort))
+      (when target-present
+        (org-project-ui--set-or-delete-prop "TARGET" (downcase (or target ""))))
+      (when garden-present
+        (org-project-ui--set-or-delete-prop "GARDEN" garden))
+      (when source-present
+        (org-project-ui--set-or-delete-prop "SOURCE" source))
+      (save-buffer))))
+
 (defun org-project-ui--handle-message (ws frame)
   "Handle incoming JSON WebSocket FRAME from WS."
   (let ((text (websocket-frame-text frame)))
@@ -825,6 +891,9 @@ Files tagged with `project' in `#+FILETAGS:' are surfaced as active projects."
              (org-project-ui-broadcast))
             ("add-task"
              (org-project-ui--action-add-task msg)
+             (org-project-ui-broadcast))
+            ("edit-task"
+             (org-project-ui--action-edit-task msg)
              (org-project-ui-broadcast))
             (_
              (websocket-send-text
