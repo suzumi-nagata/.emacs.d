@@ -1090,6 +1090,14 @@
     font-family: var(--mono);
     font-weight: 700;
     outline: none;
+    appearance: textfield;
+    -moz-appearance: textfield;
+  }
+
+  .min-stepper input::-webkit-outer-spin-button,
+  .min-stepper input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
   }
 
   .lib-row {
