@@ -11,6 +11,7 @@
 (require 'org)
 (require 'org-clock)
 (require 'org-element)
+(require 'org-id)
 (require 'subr-x)
 (require 'websocket)
 
@@ -53,6 +54,14 @@ Files tagged with `project' in `#+FILETAGS:' are surfaced as active projects."
 (defcustom org-project-ui-garden-directory "~/garden/content/"
   "Root directory of the Quartz / Obsidian Markdown vault."
   :type 'directory)
+
+(defcustom org-project-ui-roam-directory "~/Org/roam/"
+  "Directory holding Org-roam source files (including ox-hugo blog posts)."
+  :type 'directory)
+
+(defcustom org-project-ui-hugo-author "Suzumi Nagata"
+  "Author string stamped into new ox-hugo Org blog posts."
+  :type 'string)
 
 (defcustom org-project-ui-html-file
   (expand-file-name "org-project-ui/index.html" user-emacs-directory)
@@ -299,9 +308,20 @@ Files tagged with `project' in `#+FILETAGS:' are surfaced as active projects."
                            (style (downcase (or (org-element-property :STYLE hl) "")))
                            (is-habit (string= style "habit"))
                            (garden (or (org-element-property :GARDEN hl) ""))
+                           (source (or (org-element-property :SOURCE hl) ""))
+                           (roam-id (or (org-element-property :ROAM_ID hl) ""))
                            (ref (or (org-element-property :REF hl) ""))
                            (created (or (org-element-property :CREATED hl) ""))
                            (parent (org-element-property :parent hl))
+                           (parent-target (and (eq (org-element-type parent) 'headline)
+                                               (org-element-property :TARGET parent)))
+                           (target (downcase
+                                    (or (org-element-property :TARGET hl)
+                                        parent-target
+                                        (cond
+                                         ((not (string-empty-p source)) "hugo")
+                                         ((not (string-empty-p garden)) "garden")
+                                         (t "")))))
                            (section (if (eq (org-element-type parent) 'headline)
                                         (string-trim
                                          (replace-regexp-in-string
@@ -323,6 +343,9 @@ Files tagged with `project' in `#+FILETAGS:' are surfaced as active projects."
                               (tags . ,(org-project-ui--vec tags))
                               (isHabit . ,(org-project-ui--bool is-habit))
                               (garden . ,garden)
+                              (source . ,source)
+                              (roamId . ,roam-id)
+                              (target . ,target)
                               (ref . ,ref)
                               (created . ,created)
                               (section . ,section)
@@ -462,9 +485,14 @@ Files tagged with `project' in `#+FILETAGS:' are surfaced as active projects."
            (writing-items
             (mapcar (lambda (item)
                       (let* ((g (alist-get 'garden item))
-                             (exists (and g (not (string-empty-p g))
-                                          (file-exists-p (expand-file-name g)))))
-                        (append item `((gardenExists . ,(org-project-ui--bool exists))))))
+                             (s (alist-get 'source item))
+                             (g-exists (and g (not (string-empty-p g))
+                                            (file-exists-p (expand-file-name g))))
+                             (s-exists (and s (not (string-empty-p s))
+                                            (file-exists-p (expand-file-name s)))))
+                        (append item
+                                `((gardenExists . ,(org-project-ui--bool g-exists))
+                                  (sourceExists . ,(org-project-ui--bool s-exists))))))
                     (plist-get writing-parsed :tasks)))
            ;; 4. Reading queue
            (reading-file (expand-file-name org-project-ui-reading-file))
@@ -648,6 +676,58 @@ Files tagged with `project' in `#+FILETAGS:' are surfaced as active projects."
      (t
       (user-error "Garden path does not exist: %s" target)))))
 
+(defun org-project-ui--action-open-hugo-draft (msg)
+  "Open or create an Org-roam ox-hugo blog post from MSG."
+  (let* ((raw-path (alist-get 'path msg))
+         (title (or (alist-get 'title msg) "Untitled"))
+         (org-file (alist-get 'file msg))
+         (org-line (alist-get 'line msg))
+         (tags (alist-get 'tags msg))
+         (existing (and raw-path (not (string-empty-p raw-path))
+                        (expand-file-name raw-path))))
+    (cond
+     ((and existing (file-exists-p existing))
+      (find-file existing)
+      (org-project-ui--raise-emacs))
+     (t
+      (let* ((uuid (org-id-uuid))
+             (stamp (format-time-string "%Y%m%d%H%M%S"))
+             (slug (org-project-ui--slugify title))
+             (target (or existing
+                         (expand-file-name
+                          (format "%s-%s.org" stamp slug)
+                          org-project-ui-roam-directory)))
+             (iso-now (format-time-string "%Y-%m-%dT%H:%M:%S%z"))
+             (filetags (if (and tags (> (length tags) 0))
+                           (mapconcat #'identity tags " ")
+                         "")))
+        (make-directory (file-name-directory target) t)
+        (with-current-buffer (find-file target)
+          (insert ":PROPERTIES:\n"
+                  ":ID:       " uuid "\n"
+                  ":END:\n"
+                  "#+TITLE: " title "\n\n"
+                  "#+author: " org-project-ui-hugo-author "\n"
+                  "#+date: " iso-now "\n"
+                  "#+hugo_auto_set_lastmod: t\n"
+                  "#+filetags: " filetags "\n"
+                  "#+hugo_draft: true\n"
+                  "#+hugo_section: posts\n"
+                  "#+cite_export: csl elsevier-vancouver.csl\n\n"
+                  "* Introduction\n\n")
+          (save-buffer))
+        (when (and org-file org-line (file-exists-p (expand-file-name org-file)))
+          (let ((rel-source (replace-regexp-in-string
+                             (concat "\\`" (regexp-quote (expand-file-name "~")))
+                             "~" target)))
+            (with-current-buffer (find-file-noselect (expand-file-name org-file))
+              (org-project-ui--goto-heading org-file org-line title)
+              (org-set-property "TARGET" "hugo")
+              (org-set-property "ROAM_ID" uuid)
+              (org-set-property "SOURCE" rel-source)
+              (save-buffer))))
+        (org-project-ui--raise-emacs))))))
+
 (defun org-project-ui--action-open-reading-note (msg)
   "Create or open the literature note for MSG's citekey using `citar'."
   (let ((citekey (alist-get 'citekey msg)))
@@ -664,18 +744,27 @@ Files tagged with `project' in `#+FILETAGS:' are surfaced as active projects."
          (state (or (alist-get 'state msg) "> TODO"))
          (prio (string-trim (or (alist-get 'priority msg) "")))
          (tags (alist-get 'tags msg))
-         (section (alist-get 'section msg))
+         (target (downcase (string-trim (or (alist-get 'target msg) ""))))
+         (section (or (alist-get 'section msg)
+                      (pcase target
+                        ("hugo" "Hugo Blog")
+                        ("garden" "Digital Garden")
+                        (_ nil))))
          (prio-str (if (string-empty-p prio) "" (format " [#%s]" (upcase prio))))
          (tag-str (if (and tags (> (length tags) 0))
                       (concat " :" (mapconcat #'identity tags ":") ":")
-                    "")))
+                    ""))
+         (props-str (if (not (string-empty-p target))
+                        (format "   :PROPERTIES:\n   :TARGET:   %s\n   :CREATED:  %s\n   :END:\n"
+                                target (format-time-string "[%Y-%m-%d %a]"))
+                      "")))
     (when (string-empty-p title)
       (user-error "Task title cannot be empty"))
     (with-current-buffer (find-file-noselect file)
       (widen)
       (let ((level 2)
             (inserted nil))
-        ;; Try to insert under a matching level-1 section (or the last level-1 section).
+        ;; Try to insert under a matching level-1 section.
         (goto-char (point-min))
         (cond
          ((and section (not (string-empty-p section))
@@ -683,19 +772,19 @@ Files tagged with `project' in `#+FILETAGS:' are surfaced as active projects."
                 (concat "^\\* +" (regexp-quote section)) nil t))
           (org-end-of-subtree t t)
           (unless (bolp) (insert "\n"))
-          (insert (format "%s %s%s %s%s\n"
-                          (make-string level ?*) state prio-str title tag-str))
+          (insert (format "%s %s%s %s%s\n%s"
+                          (make-string level ?*) state prio-str title tag-str props-str))
           (setq inserted t))
-         ((re-search-forward "^\\* +\\(?:Tasks\\|Book Structure\\|Milestones\\|Restart Plan\\|Blog & Garden Posts\\|Inbox\\)" nil t)
+         ((re-search-forward "^\\* +\\(?:Tasks\\|Book Structure\\|Milestones\\|Restart Plan\\|Hugo Blog\\|Digital Garden\\|Blog & Garden Posts\\|Inbox\\)" nil t)
           (org-end-of-subtree t t)
           (unless (bolp) (insert "\n"))
-          (insert (format "%s %s%s %s%s\n"
-                          (make-string level ?*) state prio-str title tag-str))
+          (insert (format "%s %s%s %s%s\n%s"
+                          (make-string level ?*) state prio-str title tag-str props-str))
           (setq inserted t)))
         (unless inserted
           (goto-char (point-max))
           (unless (bolp) (insert "\n"))
-          (insert (format "* %s%s %s%s\n" state prio-str title tag-str))))
+          (insert (format "* %s%s %s%s\n%s" state prio-str title tag-str props-str))))
       (save-buffer))))
 
 (defun org-project-ui--handle-message (ws frame)
@@ -727,6 +816,9 @@ Files tagged with `project' in `#+FILETAGS:' are surfaced as active projects."
              (org-project-ui-broadcast))
             ("open-garden"
              (org-project-ui--action-open-garden msg)
+             (org-project-ui-broadcast))
+            ("open-hugo-draft"
+             (org-project-ui--action-open-hugo-draft msg)
              (org-project-ui-broadcast))
             ("open-reading-note"
              (org-project-ui--action-open-reading-note msg)

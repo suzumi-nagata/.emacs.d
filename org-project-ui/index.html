@@ -339,6 +339,7 @@
   .badge-stuck { background: color-mix(in srgb, var(--red) 18%, transparent); color: var(--red); }
   .badge-garden { background: color-mix(in srgb, var(--green) 15%, transparent); color: var(--green); cursor: pointer; }
   .badge-garden:hover { filter: brightness(1.15); }
+  .badge-hugo { background: color-mix(in srgb, var(--purple) 18%, transparent); color: var(--purple); }
   .badge-clock { background: color-mix(in srgb, var(--sky) 15%, transparent); color: var(--sky); }
 
   .progress-wrap {
@@ -813,10 +814,17 @@
   <section id="secWriting" class="panel">
     <div class="section-head">
       <div>
-        <h2>Writing Pipeline (Quartz Blog &amp; Thoughts)</h2>
-        <div class="section-sub">Drag cards across columns to update writing.org live — click Draft to create/open Markdown in ~/garden/content/Thoughts/</div>
+        <h2>Writing Pipeline (Hugo Blog &amp; Quartz Garden)</h2>
+        <div class="section-sub">Drag cards across columns to update writing.org live — Hugo posts open/create Org-roam ox-hugo files; Garden posts open/create Markdown in ~/garden/content/Thoughts/</div>
       </div>
-      <button class="btn btn-sm btn-primary" id="btnNewPost">+ New Post Idea</button>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <div class="nav-tabs" id="writingFilterTabs" style="padding:2px;">
+          <button class="nav-tab active" data-wfilter="all" style="padding:4px 10px;font-size:12px;">All</button>
+          <button class="nav-tab" data-wfilter="hugo" style="padding:4px 10px;font-size:12px;">📝 Hugo Blog</button>
+          <button class="nav-tab" data-wfilter="garden" style="padding:4px 10px;font-size:12px;">🌿 Quartz Garden</button>
+        </div>
+        <button class="btn btn-sm btn-primary" id="btnNewPost">+ New Post Idea</button>
+      </div>
     </div>
     <div id="writingKanban" class="kanban"></div>
   </section>
@@ -915,6 +923,7 @@
   let activeTab = "overview";
   let showDone = false;
   let showAllHabits = false;
+  let writingFilter = "all";
   let clockInterval = null;
   let toastTimer = null;
 
@@ -1240,8 +1249,20 @@
     }).join("");
   }
 
+  document.getElementById("writingFilterTabs").addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-wfilter]");
+    if (!btn) return;
+    writingFilter = btn.dataset.wfilter;
+    document.querySelectorAll("#writingFilterTabs [data-wfilter]")
+      .forEach(b => b.classList.toggle("active", b === btn));
+    renderWriting();
+  });
+
   function renderWriting() {
-    const items = state.writing || [];
+    const allItems = state.writing || [];
+    const items = writingFilter === "all"
+      ? allItems
+      : allItems.filter(w => (w.target || "garden") === writingFilter);
     const board = document.getElementById("writingKanban");
 
     board.innerHTML = WRITING_COLS.map(col => {
@@ -1252,18 +1273,29 @@
             <span>${col.label}</span>
             <span class="badge">${colItems.length}</span>
           </div>
-          ${colItems.length ? colItems.map(w => `
+          ${colItems.length ? colItems.map(w => {
+            const isHugo = (w.target || "garden") === "hugo";
+            const targetBadge = isHugo
+              ? `<span class="badge badge-hugo">📝 Hugo</span>`
+              : `<span class="badge badge-garden" style="cursor:default;">🌿 Garden</span>`;
+            const draftBtn = isHugo
+              ? `<button class="btn btn-sm" data-hugo-file="${esc(w.file)}" data-hugo-line="${w.line}" data-hugo-title="${esc(w.title)}" data-hugo-source="${esc(w.source || "")}" data-hugo-tags="${esc((w.tags || []).join(","))}">${w.sourceExists ? "📝 Open Org" : "📝 New Hugo Org"}</button>`
+              : `<button class="btn btn-sm" data-draft-file="${esc(w.file)}" data-draft-line="${w.line}" data-draft-title="${esc(w.title)}" data-draft-garden="${esc(w.garden || "")}" data-draft-tags="${esc((w.tags || []).join(","))}">${w.gardenExists ? "🌿 Open MD" : "✎ Draft MD"}</button>`;
+            return `
             <div class="kanban-card" draggable="true" data-drag-file="${esc(w.file)}" data-drag-line="${w.line}" data-drag-title="${esc(w.title)}">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                ${targetBadge}
+                ${w.priority ? `<span class="prio-pill prio-${esc(w.priority)}">${esc(w.priority)}</span>` : ""}
+              </div>
               <div class="kanban-card-title" data-jump-file="${esc(w.file)}" data-jump-line="${w.line}" data-jump-title="${esc(w.title)}">${esc(w.title)}</div>
               ${w.tags && w.tags.length ? `<div class="kanban-card-tags">${w.tags.map(tg => `<span class="tag-chip">#${esc(tg)}</span>`).join("")}</div>` : ""}
               <div class="kanban-card-foot">
-                <button class="btn btn-sm" data-draft-file="${esc(w.file)}" data-draft-line="${w.line}" data-draft-title="${esc(w.title)}" data-draft-garden="${esc(w.garden || "")}" data-draft-tags="${esc((w.tags || []).join(","))}">
-                  ${w.gardenExists ? "🌿 Open MD" : "✎ Draft MD"}
-                </button>
-                <button class="icon-btn" data-jump-file="${esc(w.file)}" data-jump-line="${w.line}" data-jump-title="${esc(w.title)}" title="Jump to Org">↗</button>
+                ${draftBtn}
+                <button class="icon-btn" data-jump-file="${esc(w.file)}" data-jump-line="${w.line}" data-jump-title="${esc(w.title)}" title="Jump to writing.org">↗</button>
               </div>
             </div>
-          `).join("") : `<div class="empty">Drop here</div>`}
+            `;
+          }).join("") : `<div class="empty">Drop here</div>`}
         </div>
       `;
     }).join("");
@@ -1309,7 +1341,10 @@
     if (!state) return;
     const opts = [];
     (state.projects || []).forEach(p => opts.push({ value: p.file, label: `Project: ${p.title}` }));
-    if (state.meta?.writingFile) opts.push({ value: state.meta.writingFile, label: "Writing Pipeline (writing.org)" });
+    if (state.meta?.writingFile) {
+      opts.push({ value: `writing::hugo::${state.meta.writingFile}`, label: "Writing: Hugo Blog (Org → ox-hugo)" });
+      opts.push({ value: `writing::garden::${state.meta.writingFile}`, label: "Writing: Quartz Garden (Markdown)" });
+    }
     if (state.meta?.inboxFile) opts.push({ value: state.meta.inboxFile, label: "Inbox (inbox.org)" });
     const prev = sel.value;
     sel.innerHTML = opts.map(o => `<option value="${esc(o.value)}">${esc(o.label)}</option>`).join("");
@@ -1366,6 +1401,21 @@
     const garden = e.target.closest("[data-garden-path]");
     if (garden) {
       send({ type: "open-garden", path: garden.dataset.gardenPath, create: false });
+      return;
+    }
+
+    const hugoBtn = e.target.closest("[data-hugo-file]");
+    if (hugoBtn) {
+      const tags = (hugoBtn.dataset.hugoTags || "").split(",").map(s => s.trim()).filter(Boolean);
+      send({
+        type: "open-hugo-draft",
+        path: hugoBtn.dataset.hugoSource || "",
+        title: hugoBtn.dataset.hugoTitle,
+        file: hugoBtn.dataset.hugoFile,
+        line: Number(hugoBtn.dataset.hugoLine),
+        tags
+      });
+      showToast(`Opening Hugo Org draft: ${hugoBtn.dataset.hugoTitle}`);
       return;
     }
 
@@ -1489,13 +1539,17 @@
 
   document.getElementById("btnCapture").addEventListener("click", () => openCapture());
   document.getElementById("btnNewPost").addEventListener("click", () => {
-    openCapture(state?.meta?.writingFile, "IDEA");
+    const defaultBlog = writingFilter === "garden" ? "garden" : "hugo";
+    const targetVal = state?.meta?.writingFile
+      ? `writing::${defaultBlog}::${state.meta.writingFile}`
+      : null;
+    openCapture(targetVal, "IDEA");
   });
   document.getElementById("btnCancelCap").addEventListener("click", closeCapture);
   modal.addEventListener("click", (e) => { if (e.target === modal) closeCapture(); });
 
   document.getElementById("capTarget").addEventListener("change", (e) => {
-    if (state?.meta?.writingFile && e.target.value === state.meta.writingFile) {
+    if (e.target.value.startsWith("writing::")) {
       document.getElementById("capState").value = "IDEA";
     } else if (["IDEA", "DRAFT"].includes(document.getElementById("capState").value)) {
       document.getElementById("capState").value = "> TODO";
@@ -1504,14 +1558,21 @@
 
   document.getElementById("captureForm").addEventListener("submit", (e) => {
     e.preventDefault();
-    const file = document.getElementById("capTarget").value;
+    const rawTarget = document.getElementById("capTarget").value;
+    let file = rawTarget;
+    let target = "";
+    if (rawTarget.startsWith("writing::")) {
+      const parts = rawTarget.split("::");
+      target = parts[1] || "";
+      file = parts.slice(2).join("::");
+    }
     const title = document.getElementById("capTitle").value.trim();
     const st = document.getElementById("capState").value;
     const prio = document.getElementById("capPrio").value;
     const tags = document.getElementById("capTags").value
       .split(",").map(s => s.trim().replace(/^#/, "")).filter(Boolean);
     if (!file || !title) return;
-    send({ type: "add-task", file, title, state: st, priority: prio, tags });
+    send({ type: "add-task", file, title, state: st, priority: prio, tags, target });
     closeCapture();
     showToast(`Captured: ${title}`);
   });

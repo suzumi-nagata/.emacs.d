@@ -177,13 +177,26 @@
               ("Blog / Post Idea"
                :keys "b"
                :file org-capture-writing-file
-               :headline "Blog & Garden Posts"
                :type entry
-               :template ("* IDEA %^{Title} %^g"
-                          ":PROPERTIES:"
-                          ":CREATED: %U"
-                          ":END:"
-                          "%?")
+               :children
+               (("Hugo Blog (Org -> ox-hugo)"
+                 :keys "h"
+                 :headline "Hugo Blog (suzumi-nagata.github.io)"
+                 :template ("* IDEA %^{Title} %^g"
+                            ":PROPERTIES:"
+                            ":TARGET:   hugo"
+                            ":CREATED:  %U"
+                            ":END:"
+                            "%?"))
+                ("Quartz Garden (Markdown)"
+                 :keys "g"
+                 :headline "Digital Garden (Quartz)"
+                 :template ("* IDEA %^{Title} %^g"
+                            ":PROPERTIES:"
+                            ":TARGET:   garden"
+                            ":CREATED:  %U"
+                            ":END:"
+                            "%?")))
                )
               )))
 
@@ -813,11 +826,12 @@ rollup.  With a prefix argument, visit the note without creating an entry."
   :bind (("C-c n p" . org-project-ui-open)))
 
 (defun my/org-open-garden-note ()
-  "Open the `:GARDEN:' path for the current Org heading or file."
+  "Open the `:SOURCE:' (Hugo Org post) or `:GARDEN:' (Quartz note/folder) at point."
   (interactive)
-  (let ((path (org-entry-get nil "GARDEN" t)))
+  (let ((path (or (org-entry-get nil "SOURCE" nil)
+                  (org-entry-get nil "GARDEN" t))))
     (unless (and path (not (string-empty-p path)))
-      (user-error "No :GARDEN: property on this heading or file"))
+      (user-error "No :SOURCE: or :GARDEN: property on this heading or file"))
     (let ((expanded (expand-file-name path)))
       (if (file-directory-p expanded)
           (dired expanded)
