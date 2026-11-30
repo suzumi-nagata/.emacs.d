@@ -51,6 +51,15 @@ Files tagged with `project' in `#+FILETAGS:' are surfaced as active projects."
   "Org file holding inbox items."
   :type 'file)
 
+(defcustom org-project-ui-personal-file "~/Org/agenda/personal.org"
+  "Optional personal agenda Org file."
+  :type 'file)
+
+(defcustom org-project-ui-srs-file
+  "~/Org/agenda/1-projects/srs-diary/srs-diary.org"
+  "Org file where SRS dilation sessions are logged under `* Dilation Log'."
+  :type 'file)
+
 (defcustom org-project-ui-garden-directory "~/garden/content/"
   "Root directory of the Quartz / Obsidian Markdown vault."
   :type 'directory)
@@ -250,6 +259,76 @@ Files tagged with `project' in `#+FILETAGS:' are surfaced as active projects."
          (t 0)))
     0))
 
+(defun org-project-ui--ts-parts (ts-str)
+  "Extract (DATE TIME REPEATER) strings from Org timestamp TS-STR."
+  (if (and ts-str (not (string-empty-p ts-str)))
+      (let ((date (if (string-match "\\([0-9]\\{4\\}-[0-9]\\{2\\}-[0-9]\\{2\\}\\)" ts-str)
+                      (match-string 1 ts-str) ""))
+            (tm (if (string-match "\\([0-9]\\{2\\}:[0-9]\\{2\\}\\)" ts-str)
+                    (match-string 1 ts-str) ""))
+            (rep (if (string-match "\\([.+]*\\+[0-9]+[hdwmy]\\)" ts-str)
+                     (match-string 1 ts-str) "")))
+        (list date tm rep))
+    (list "" "" "")))
+
+(defun org-project-ui--today-done-times (subtree-text today-str)
+  "Return list of HH:MM completion times for TODAY-STR from SUBTREE-TEXT."
+  (let ((times '())
+        (re (concat "State \"[^\"]*\\(?:DONE\\|PUBLISHED\\)[^\"]*\"[^[]*\\["
+                    (regexp-quote today-str)
+                    "[^]]*?\\(?: \\([0-9]\\{2\\}:[0-9]\\{2\\}\\)\\)?\\]")))
+    (with-temp-buffer
+      (insert subtree-text)
+      (goto-char (point-min))
+      (while (re-search-forward re nil t)
+        (push (or (match-string 1) "") times)))
+    (when (null times)
+      (with-temp-buffer
+        (insert subtree-text)
+        (goto-char (point-min))
+        (when (re-search-forward
+               (concat ":LAST_REPEAT:[ \t]*\\["
+                       (regexp-quote today-str)
+                       "[^]]*?\\(?: \\([0-9]\\{2\\}:[0-9]\\{2\\}\\)\\)?\\]")
+               nil t)
+          (push (or (match-string 1) "") times))))
+    (nreverse times)))
+
+(defun org-project-ui--parse-dilation-log (file)
+  "Parse recent SRS dilation entries under `* Dilation Log' in FILE."
+  (let* ((expanded (expand-file-name file))
+         (text (org-project-ui--read-file-text expanded))
+         (today-str (format-time-string "%Y-%m-%d"))
+         (entries '())
+         (sessions-today 0))
+    (when text
+      (with-temp-buffer
+        (insert text)
+        (goto-char (point-min))
+        (when (re-search-forward "^\\* +Dilation Log[ \t]*$" nil t)
+          (let ((start (point))
+                (end (if (re-search-forward "^\\* " nil t)
+                         (match-beginning 0)
+                       (point-max))))
+            (goto-char start)
+            (while (re-search-forward
+                    "^[ \t]*-[ \t]*\\[\\([0-9]\\{4\\}-[0-9]\\{2\\}-[0-9]\\{2\\}\\)[^]]*?\\(?: \\([0-9]\\{2\\}:[0-9]\\{2\\}\\)\\)?\\][ \t]*\\(.*\\)$"
+                    end t)
+              (let ((d (match-string 1))
+                    (tm (or (match-string 2) ""))
+                    (body (string-trim (match-string 3))))
+                (when (string= d today-str)
+                  (setq sessions-today (1+ sessions-today)))
+                (push `((date . ,d)
+                        (time . ,tm)
+                        (summary . ,body))
+                      entries)))))))
+    ;; Show newest first, up to 20 recent sessions.
+    (let ((recent (cl-subseq (nreverse entries) 0 (min 20 (length entries)))))
+      `((file . ,expanded)
+        (sessionsToday . ,sessions-today)
+        (entries . ,(org-project-ui--vec recent))))))
+
 (defun org-project-ui--parse-org-entries (file)
   "Parse Org FILE and return a plist of keywords, tasks, habits, and clock."
   (let* ((expanded (expand-file-name file))
@@ -329,6 +408,10 @@ Files tagged with `project' in `#+FILETAGS:' are surfaced as active projects."
                                           (or (org-element-property :raw-value parent) "")))
                                       ""))
                            (subtree-text (buffer-substring-no-properties begin end))
+                           (today-str (format-time-string "%Y-%m-%d"))
+                           (today-times (org-project-ui--today-done-times subtree-text today-str))
+                           (sched-parts (org-project-ui--ts-parts sched-str))
+                           (dead-parts (org-project-ui--ts-parts dead-str))
                            (state-type (org-project-ui--state-type todo))
                            (task-obj
                             `((file . ,expanded)
@@ -338,7 +421,13 @@ Files tagged with `project' in `#+FILETAGS:' are surfaced as active projects."
                               (stateType . ,state-type)
                               (priority . ,priority)
                               (scheduled . ,sched-str)
+                              (schedDate . ,(nth 0 sched-parts))
+                              (schedTime . ,(nth 1 sched-parts))
+                              (schedRepeater . ,(nth 2 sched-parts))
                               (deadline . ,dead-str)
+                              (deadDate . ,(nth 0 dead-parts))
+                              (deadTime . ,(nth 1 dead-parts))
+                              (todayTimes . ,(org-project-ui--vec today-times))
                               (effort . ,effort)
                               (tags . ,(org-project-ui--vec tags))
                               (isHabit . ,(org-project-ui--bool is-habit))
@@ -417,11 +506,58 @@ Files tagged with `project' in `#+FILETAGS:' are surfaced as active projects."
       (startedAt . 0)
       (elapsedSec . 0))))
 
+(defun org-project-ui--collect-agenda-from-tasks (tasks source-kind agenda-ref completed-ref)
+  "Append scheduled/deadlined items and today's completions from TASKS.
+AGENDA-REF and COMPLETED-REF are single-element cons cells whose car
+accumulates items; SOURCE-KIND is \"project\", \"area\", or \"inbox\"."
+  (dolist (tk tasks)
+    (let* ((st-type (alist-get 'stateType tk))
+           (st (or (alist-get 'state tk) ""))
+           (s-date (or (alist-get 'schedDate tk) ""))
+           (d-date (or (alist-get 'deadDate tk) ""))
+           (today-times (append (alist-get 'todayTimes tk) nil))
+           (is-hold (string-match-p "HOLD" (upcase st))))
+      ;; Record items completed today (from :LOGBOOK: / :LAST_REPEAT:).
+      (when today-times
+        (setcar completed-ref
+                (cons (append tk `((sourceKind . ,source-kind)
+                                   (completedTimes . ,(org-project-ui--vec today-times))))
+                      (car completed-ref))))
+      ;; Record open scheduled/deadlined items (excluding done/cxld/HOLD).
+      (when (and (not (member st-type '("done" "cxld")))
+                 (not is-hold)
+                 (or (not (string-empty-p s-date))
+                     (not (string-empty-p d-date))))
+        (let* ((eff-date (cond
+                          ((and (not (string-empty-p s-date))
+                                (not (string-empty-p d-date)))
+                           (if (string< d-date s-date) d-date s-date))
+                          ((not (string-empty-p s-date)) s-date)
+                          (t d-date)))
+               (eff-time (if (and (not (string-empty-p s-date))
+                                  (string= eff-date s-date))
+                             (or (alist-get 'schedTime tk) "")
+                           (or (alist-get 'deadTime tk) "")))
+               (kind (cond
+                      ((and (not (string-empty-p s-date))
+                            (not (string-empty-p d-date))) "both")
+                      ((not (string-empty-p d-date)) "deadline")
+                      (t "scheduled"))))
+          (setcar agenda-ref
+                  (cons (append tk `((sourceKind . ,source-kind)
+                                     (agendaDate . ,eff-date)
+                                     (agendaTime . ,eff-time)
+                                     (agendaKind . ,kind)))
+                        (car agenda-ref))))))))
+
 (defun org-project-ui--collect-state ()
   "Collect the full dashboard state as an alist suitable for `json-serialize'."
   (let* ((project-files (org-project-ui--discover-project-files))
          (projects '())
          (all-habits '())
+         (areas '())
+         (agenda-acc (list nil))
+         (completed-acc (list nil))
          (weekly-clock '())
          (idx 0))
     ;; 1. Active projects
@@ -448,6 +584,7 @@ Files tagged with `project' in `#+FILETAGS:' are surfaced as active projects."
                (garden-count (org-project-ui--garden-md-count garden)))
           (setq idx (1+ idx))
           (setq all-habits (append all-habits habits))
+          (org-project-ui--collect-agenda-from-tasks tasks "project" agenda-acc completed-acc)
           (push `((label . ,title)
                   (category . ,category)
                   (color . ,color)
@@ -471,13 +608,37 @@ Files tagged with `project' in `#+FILETAGS:' are surfaced as active projects."
                   (clockTotalMin . ,(cdr clock))
                   (tasks . ,(org-project-ui--vec non-habit-tasks)))
                 projects))))
-    ;; 2. Habits from active 2-areas
+    ;; 2. Active 2-areas (habits, scheduled agenda items, and non-project maintenance tasks)
     (dolist (file (org-project-ui--discover-area-files))
       (when-let* ((parsed (org-project-ui--parse-org-entries file)))
-        (let ((habits (mapcar (lambda (h) (append h '((isProjectHabit . :false))))
-                              (plist-get parsed :habits))))
+        (let* ((kw (plist-get parsed :keywords))
+               (tasks (plist-get parsed :tasks))
+               (habits (mapcar (lambda (h) (append h '((isProjectHabit . :false))))
+                               (plist-get parsed :habits)))
+               (open-tasks (cl-remove-if
+                            (lambda (tk) (member (alist-get 'stateType tk) '("done" "cxld")))
+                            tasks))
+               (hold-count (cl-count-if
+                            (lambda (tk) (string-match-p "HOLD" (upcase (or (alist-get 'state tk) ""))))
+                            open-tasks))
+               (area-title (or (alist-get 'title kw) (capitalize (file-name-base file)))))
           (when habits
-            (setq all-habits (append all-habits habits))))))
+            (setq all-habits (append all-habits habits)))
+          (org-project-ui--collect-agenda-from-tasks tasks "area" agenda-acc completed-acc)
+          (when open-tasks
+            (push `((id . ,(file-name-base file))
+                    (title . ,area-title)
+                    (file . ,(expand-file-name file))
+                    (openCount . ,(- (length open-tasks) hold-count))
+                    (holdCount . ,hold-count)
+                    (tasks . ,(org-project-ui--vec open-tasks)))
+                  areas)))))
+    ;; 2b. Optional personal.org
+    (let ((personal-file (expand-file-name org-project-ui-personal-file)))
+      (when (file-readable-p personal-file)
+        (when-let* ((parsed (org-project-ui--parse-org-entries personal-file)))
+          (org-project-ui--collect-agenda-from-tasks
+           (plist-get parsed :tasks) "area" agenda-acc completed-acc))))
     ;; 3. Writing pipeline
     (let* ((writing-file (expand-file-name org-project-ui-writing-file))
            (writing-parsed (and (file-readable-p writing-file)
@@ -514,21 +675,31 @@ Files tagged with `project' in `#+FILETAGS:' are surfaced as active projects."
            (inbox-file (expand-file-name org-project-ui-inbox-file))
            (inbox-parsed (and (file-readable-p inbox-file)
                               (org-project-ui--parse-org-entries inbox-file)))
+           (inbox-all (plist-get inbox-parsed :tasks))
            (inbox-items
             (cl-remove-if (lambda (item)
                             (member (alist-get 'stateType item) '("done" "cxld")))
-                          (plist-get inbox-parsed :tasks))))
+                          inbox-all))
+           ;; 6. SRS Dilation Log
+           (dilation (org-project-ui--parse-dilation-log org-project-ui-srs-file)))
+      (org-project-ui--collect-agenda-from-tasks inbox-all "inbox" agenda-acc completed-acc)
       `((type . "state")
         (meta . ((generatedAt . ,(format-time-string "%Y-%m-%dT%H:%M:%S%z"))
+                 (today . ,(format-time-string "%Y-%m-%d"))
                  (httpPort . ,org-project-ui-http-port)
                  (wsPort . ,org-project-ui-ws-port)
                  (writingFile . ,writing-file)
                  (readingFile . ,reading-file)
                  (inboxFile . ,inbox-file)
+                 (srsFile . ,(expand-file-name org-project-ui-srs-file))
                  (gardenDir . ,(expand-file-name org-project-ui-garden-directory))
                  (clock . ,(org-project-ui--clock-state))))
         (projects . ,(org-project-ui--vec (nreverse projects)))
         (habits . ,(org-project-ui--vec all-habits))
+        (agenda . ,(org-project-ui--vec (nreverse (car agenda-acc))))
+        (completedToday . ,(org-project-ui--vec (nreverse (car completed-acc))))
+        (areas . ,(org-project-ui--vec (nreverse areas)))
+        (dilation . ,dilation)
         (writing . ,(org-project-ui--vec writing-items))
         (reading . ,(org-project-ui--vec reading-items))
         (inbox . ,(org-project-ui--vec inbox-items))
@@ -737,14 +908,26 @@ Files tagged with `project' in `#+FILETAGS:' are surfaced as active projects."
     (citar-create-note citekey)
     (org-project-ui--raise-emacs)))
 
+(defun org-project-ui--format-schedule-spec (date time repeater)
+  "Build an `org-schedule' timestamp string from DATE, TIME, and REPEATER."
+  (let* ((parts (delq nil
+                      (list (and date (not (string-empty-p date)) date)
+                            (and time (not (string-empty-p time)) time)
+                            (and repeater (not (string-empty-p repeater)) repeater)))))
+    (mapconcat #'identity parts " ")))
+
 (defun org-project-ui--action-add-task (msg)
-  "Append a new Org task heading to a project, writing, or inbox file."
+  "Append a new Org task heading to a project, area, writing, or inbox file."
   (let* ((file (expand-file-name (alist-get 'file msg)))
          (title (string-trim (or (alist-get 'title msg) "")))
          (state (or (alist-get 'state msg) "> TODO"))
          (prio (string-trim (or (alist-get 'priority msg) "")))
          (tags (alist-get 'tags msg))
          (target (downcase (string-trim (or (alist-get 'target msg) ""))))
+         (sched-date (string-trim (or (alist-get 'schedDate msg) "")))
+         (sched-time (string-trim (or (alist-get 'schedTime msg) "")))
+         (sched-rep (string-trim (or (alist-get 'schedRepeater msg) "")))
+         (is-habit (eq (alist-get 'isHabit msg) t))
          (section (or (alist-get 'section msg)
                       (pcase target
                         ("hugo" "Hugo Blog")
@@ -754,38 +937,52 @@ Files tagged with `project' in `#+FILETAGS:' are surfaced as active projects."
          (tag-str (if (and tags (> (length tags) 0))
                       (concat " :" (mapconcat #'identity tags ":") ":")
                     ""))
-         (props-str (if (not (string-empty-p target))
-                        (format "   :PROPERTIES:\n   :TARGET:   %s\n   :CREATED:  %s\n   :END:\n"
-                                target (format-time-string "[%Y-%m-%d %a]"))
-                      "")))
+         (props '()))
     (when (string-empty-p title)
       (user-error "Task title cannot be empty"))
-    (with-current-buffer (find-file-noselect file)
-      (widen)
-      (let ((level 2)
-            (inserted nil))
-        ;; Try to insert under a matching level-1 section.
-        (goto-char (point-min))
-        (cond
-         ((and section (not (string-empty-p section))
-               (re-search-forward
-                (concat "^\\* +" (regexp-quote section)) nil t))
-          (org-end-of-subtree t t)
-          (unless (bolp) (insert "\n"))
-          (insert (format "%s %s%s %s%s\n%s"
-                          (make-string level ?*) state prio-str title tag-str props-str))
-          (setq inserted t))
-         ((re-search-forward "^\\* +\\(?:Tasks\\|Book Structure\\|Milestones\\|Restart Plan\\|Hugo Blog\\|Digital Garden\\|Blog & Garden Posts\\|Inbox\\)" nil t)
-          (org-end-of-subtree t t)
-          (unless (bolp) (insert "\n"))
-          (insert (format "%s %s%s %s%s\n%s"
-                          (make-string level ?*) state prio-str title tag-str props-str))
-          (setq inserted t)))
-        (unless inserted
-          (goto-char (point-max))
-          (unless (bolp) (insert "\n"))
-          (insert (format "* %s%s %s%s\n%s" state prio-str title tag-str props-str))))
-      (save-buffer))))
+    (when (not (string-empty-p target))
+      (push (cons "TARGET" target) props)
+      (push (cons "CREATED" (format-time-string "[%Y-%m-%d %a]")) props))
+    (when is-habit
+      (push (cons "STYLE" "habit") props))
+    (let* ((props (nreverse props))
+           (props-str (if props
+                          (concat "   :PROPERTIES:\n"
+                                  (mapconcat (lambda (kv)
+                                               (format "   :%s: %s\n" (car kv) (cdr kv)))
+                                             props "")
+                                  "   :END:\n")
+                        "")))
+      (with-current-buffer (find-file-noselect file)
+        (widen)
+        (let ((level 2)
+              (heading-pos nil))
+          (goto-char (point-min))
+          (cond
+           ((and section (not (string-empty-p section))
+                 (re-search-forward
+                  (concat "^\\* +" (regexp-quote section)) nil t))
+            (org-end-of-subtree t t)
+            (unless (bolp) (insert "\n"))
+            (setq heading-pos (point))
+            (insert (format "%s %s%s %s%s\n%s"
+                            (make-string level ?*) state prio-str title tag-str props-str)))
+           ((re-search-forward "^\\* +\\(?:Tasks\\|Book Structure\\|Milestones\\|Restart Plan\\|Hugo Blog\\|Digital Garden\\|Blog & Garden Posts\\|Inbox\\)" nil t)
+            (org-end-of-subtree t t)
+            (unless (bolp) (insert "\n"))
+            (setq heading-pos (point))
+            (insert (format "%s %s%s %s%s\n%s"
+                            (make-string level ?*) state prio-str title tag-str props-str)))
+           (t
+            (goto-char (point-max))
+            (unless (bolp) (insert "\n"))
+            (setq heading-pos (point))
+            (insert (format "* %s%s %s%s\n%s" state prio-str title tag-str props-str))))
+          (when (and heading-pos (not (string-empty-p sched-date)))
+            (goto-char heading-pos)
+            (org-schedule nil (org-project-ui--format-schedule-spec
+                               sched-date sched-time sched-rep))))
+        (save-buffer)))))
 
 (defun org-project-ui--set-or-delete-prop (prop val)
   "Set Org property PROP to VAL, or delete PROP when VAL is empty."
@@ -811,7 +1008,11 @@ Files tagged with `project' in `#+FILETAGS:' are surfaced as active projects."
          (garden-present (assq 'garden msg))
          (garden (alist-get 'garden msg))
          (source-present (assq 'source msg))
-         (source (alist-get 'source msg)))
+         (source (alist-get 'source msg))
+         (sched-present (assq 'schedDate msg))
+         (sched-date (string-trim (or (alist-get 'schedDate msg) "")))
+         (sched-time (string-trim (or (alist-get 'schedTime msg) "")))
+         (sched-rep (string-trim (or (alist-get 'schedRepeater msg) ""))))
     (when (string-empty-p new-title)
       (user-error "Title cannot be empty"))
     (with-current-buffer (find-file-noselect (expand-file-name file))
@@ -842,7 +1043,13 @@ Files tagged with `project' in `#+FILETAGS:' are surfaced as active projects."
                                  (unless (string-empty-p s) s)))
                              raw-tags))))
           (org-set-tags clean-tags)))
-      ;; 5. Properties
+      ;; 5. Schedule
+      (when sched-present
+        (if (string-empty-p sched-date)
+            (org-schedule '(4))
+          (org-schedule nil (org-project-ui--format-schedule-spec
+                             sched-date sched-time sched-rep))))
+      ;; 6. Properties
       (when effort-present
         (org-project-ui--set-or-delete-prop "Effort" effort))
       (when target-present
@@ -926,6 +1133,52 @@ sub-parts per item, e.g. 15 days x 2 parts for Advent of Code)."
     (when (boundp 'org-agenda-files)
       (add-to-list 'org-agenda-files file))))
 
+(defun org-project-ui--action-reschedule (msg)
+  "Reschedule the Org heading in MSG to DATE, preserving existing time & repeater."
+  (let* ((file (alist-get 'file msg))
+         (line (alist-get 'line msg))
+         (title (alist-get 'title msg))
+         (date (string-trim (or (alist-get 'date msg)
+                                (format-time-string "%Y-%m-%d"))))
+         (explicit-time (alist-get 'time msg)))
+    (with-current-buffer (find-file-noselect (expand-file-name file))
+      (org-project-ui--goto-heading file line title)
+      (let* ((existing (org-entry-get nil "SCHEDULED"))
+             (parts (org-project-ui--ts-parts existing))
+             (tm (if (and explicit-time (not (string-empty-p explicit-time)))
+                     explicit-time
+                   (nth 1 parts)))
+             (rep (nth 2 parts)))
+        (if (string-empty-p date)
+            (org-schedule '(4))
+          (org-schedule nil (org-project-ui--format-schedule-spec date tm rep))))
+      (save-buffer))))
+
+(defun org-project-ui--action-log-dilation (msg)
+  "Append a timestamped dilation session to `* Dilation Log' in `srs-diary.org'."
+  (let* ((file (expand-file-name org-project-ui-srs-file))
+         (stages (string-trim (or (alist-get 'stages msg) "")))
+         (total-min (or (alist-get 'totalMin msg) 0))
+         (note (string-trim (or (alist-get 'note msg) "")))
+         (stamp (format-time-string "[%Y-%m-%d %a %H:%M]"))
+         (entry (concat "- " stamp " "
+                        (if (string-empty-p stages) "Dilation" stages)
+                        (format " (Total: %sm)" total-min)
+                        (if (string-empty-p note) "" (concat " — " note))
+                        "\n")))
+    (make-directory (file-name-directory file) t)
+    (with-current-buffer (find-file-noselect file)
+      (widen)
+      (goto-char (point-min))
+      (if (re-search-forward "^\\* +Dilation Log[ \t]*$" nil t)
+          (progn
+            (forward-line 1)
+            (insert entry))
+        (goto-char (point-max))
+        (unless (bolp) (insert "\n"))
+        (insert "\n* Dilation Log\n" entry))
+      (save-buffer))))
+
 (defun org-project-ui--handle-message (ws frame)
   "Handle incoming JSON WebSocket FRAME from WS."
   (let ((text (websocket-frame-text frame)))
@@ -946,6 +1199,12 @@ sub-parts per item, e.g. 15 days x 2 parts for Advent of Code)."
              (org-project-ui-broadcast))
             ("set-priority"
              (org-project-ui--action-set-priority msg)
+             (org-project-ui-broadcast))
+            ("reschedule"
+             (org-project-ui--action-reschedule msg)
+             (org-project-ui-broadcast))
+            ("log-dilation"
+             (org-project-ui--action-log-dilation msg)
              (org-project-ui-broadcast))
             ("clock-in"
              (org-project-ui--action-clock-in msg)

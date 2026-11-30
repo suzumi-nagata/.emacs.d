@@ -744,6 +744,206 @@
     text-align: center;
   }
 
+  /* Agenda View */
+  .agenda-grid {
+    display: grid;
+    grid-template-columns: 1.35fr 1fr;
+    gap: 16px;
+  }
+
+  @media (max-width: 980px) {
+    .agenda-grid { grid-template-columns: 1fr; }
+  }
+
+  .agenda-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  .agenda-day-label {
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    padding-bottom: 5px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .agenda-day-label.overdue { color: var(--red); border-color: color-mix(in srgb, var(--red) 40%, var(--border)); }
+  .agenda-day-label.today { color: var(--green); border-color: color-mix(in srgb, var(--green) 40%, var(--border)); }
+
+  .time-chip {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 5px;
+    background: color-mix(in srgb, var(--accent) 16%, transparent);
+    color: var(--accent);
+    flex-shrink: 0;
+  }
+
+  .area-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+
+  .area-pill {
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text-muted);
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.12s;
+  }
+
+  .area-pill:hover { border-color: var(--accent); color: var(--text); }
+  .area-pill.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  /* Dilation Timer */
+  .dilation-wrap {
+    max-width: 820px;
+    margin: 0 auto;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .dilation-stages {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: center;
+  }
+
+  .stage-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 14px;
+    border-radius: 999px;
+    background: var(--bg);
+    border: 2px solid var(--border);
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+    transition: all 0.15s;
+  }
+
+  .stage-pill.active {
+    transform: translateY(-1px);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
+  }
+
+  .stage-pill.done {
+    opacity: 0.72;
+    border-color: var(--green);
+  }
+
+  .stage-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .dilation-hero {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding: 28px 20px;
+    gap: 16px;
+    background: radial-gradient(circle at top, color-mix(in srgb, var(--pink) 10%, var(--bg-card)), var(--bg-card));
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: var(--shadow);
+  }
+
+  .dilation-hero.running {
+    border-color: color-mix(in srgb, var(--green) 60%, var(--border));
+  }
+
+  .dilation-clock {
+    font-family: var(--mono);
+    font-size: clamp(56px, 11vw, 96px);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .dilation-progress {
+    width: 100%;
+    max-width: 520px;
+    height: 10px;
+    border-radius: 999px;
+    background: var(--bg-hover);
+    overflow: hidden;
+  }
+
+  .dilation-progress-fill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.25s linear;
+  }
+
+  .dilation-controls {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+  }
+
+  .btn-lg {
+    padding: 10px 22px;
+    font-size: 15px;
+    font-weight: 600;
+    border-radius: 10px;
+  }
+
+  .kbd-hint {
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  kbd {
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 2px 6px;
+    border-radius: 5px;
+    background: var(--bg-hover);
+    border: 1px solid var(--border);
+    color: var(--text);
+  }
+
+  .size-config-row {
+    display: grid;
+    grid-template-columns: 28px 34px 1fr 90px 32px;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .size-config-row input[type="text"],
+  .size-config-row input[type="number"] {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 6px 8px;
+    outline: none;
+  }
+
   .hidden { display: none !important; }
 </style>
 </head>
@@ -757,9 +957,11 @@
 
   <nav class="nav-tabs" id="navTabs">
     <button class="nav-tab active" data-tab="overview">Overview</button>
+    <button class="nav-tab" data-tab="agenda">Agenda</button>
     <button class="nav-tab" data-tab="projects">Projects</button>
     <button class="nav-tab" data-tab="writing">Writing Board</button>
     <button class="nav-tab" data-tab="reading">Reading &amp; Inbox</button>
+    <button class="nav-tab" data-tab="dilation">Dilation</button>
   </nav>
 
   <div class="header-actions">
@@ -865,6 +1067,123 @@
       </form>
     </div>
   </section>
+
+  <!-- Agenda & Daily Maintenance -->
+  <section id="secAgenda" class="hidden">
+    <div class="section-head">
+      <div>
+        <h2>Daily Agenda &amp; Maintenance</h2>
+        <div class="section-sub">All scheduled &amp; deadlined tasks across 2-areas/, projects, and inbox — check off daily meds/routines to log timestamps in Org</div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button class="btn btn-sm btn-primary" id="btnAddScheduled">+ Schedule Routine / Task</button>
+      </div>
+    </div>
+
+    <div class="agenda-grid">
+      <div style="display:flex;flex-direction:column;gap:16px;">
+        <div class="panel">
+          <div id="agendaSchedule"></div>
+        </div>
+        <div class="panel">
+          <div class="section-head">
+            <div>
+              <h2>Completed Today</h2>
+              <div class="section-sub">Logged from :LOGBOOK: / :LAST_REPEAT: so you always know what you already took or finished</div>
+            </div>
+            <span id="completedTodayCount" class="badge"></span>
+          </div>
+          <div id="completedTodayList" class="task-list"></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="section-head">
+          <div>
+            <h2>Areas &amp; Maintenance</h2>
+            <div class="section-sub">Non-project tasks from ~/Org/agenda/2-areas/ (HRT, Health, Home, Finances…)</div>
+          </div>
+          <button class="btn btn-sm" id="btnToggleHold">Hide Held</button>
+        </div>
+        <div id="areaPills" class="area-pills"></div>
+        <div id="areaTaskList" class="task-list"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SRS Dilation Timer -->
+  <section id="secDilation" class="hidden">
+    <div class="dilation-wrap">
+      <div class="section-head">
+        <div>
+          <h2>SRS Dilation Timer</h2>
+          <div class="section-sub">Multi-size session timer — press <kbd>Space</kbd> to start/pause, switches pause calmly between sizes</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span id="dilationTodayBadge" class="badge"></span>
+          <button class="btn btn-sm" id="btnDilationMute">🔔 Chime On</button>
+        </div>
+      </div>
+
+      <div id="dilationStages" class="dilation-stages"></div>
+
+      <div id="dilationHero" class="dilation-hero">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span id="dilationActiveDot" class="stage-dot" style="width:14px;height:14px;"></span>
+          <strong id="dilationStageLabel" style="font-size:18px;">Size 1</strong>
+          <span id="dilationStageStep" class="badge"></span>
+        </div>
+
+        <div id="dilationClock" class="dilation-clock">10:00</div>
+
+        <div class="dilation-progress">
+          <div id="dilationProgressFill" class="dilation-progress-fill" style="width:0%;"></div>
+        </div>
+
+        <div id="dilationStatusText" class="section-sub">Ready — press Space when positioned comfortably</div>
+
+        <div class="dilation-controls">
+          <button class="btn btn-lg btn-primary" id="btnDilationToggle">▶ Start (Space)</button>
+          <button class="btn btn-lg" id="btnDilationPlus1" title="Add 1 minute to current size">+1 min</button>
+          <button class="btn btn-lg" id="btnDilationNext" title="Advance to next size (N)">Next Size →</button>
+          <button class="btn" id="btnDilationResetStage" title="Reset current size (R)">↺ Reset Size</button>
+          <button class="btn" id="btnDilationResetAll" title="Reset entire session">↺ Reset All</button>
+        </div>
+
+        <div class="kbd-hint">
+          Shortcuts on this tab: <kbd>Space</kbd> Start / Pause · <kbd>N</kbd> Next size · <kbd>R</kbd> Reset size
+        </div>
+      </div>
+
+      <!-- Log Session to Org -->
+      <div class="panel">
+        <div class="section-head">
+          <div>
+            <h2>Session Log (srs-diary.org)</h2>
+            <div class="section-sub">Logs completed sizes &amp; optional notes under <code>* Dilation Log</code> in your SRS diary</div>
+          </div>
+          <button class="btn btn-sm btn-ghost" id="btnOpenSrsOrg">↗ Open srs-diary.org</button>
+        </div>
+        <form id="dilationLogForm" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+          <input id="dilationNoteInput" type="text" placeholder="Optional note (comfort, depth, lube, bleeding…)" style="flex:1;min-width:220px;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:8px 10px;outline:none;" />
+          <button type="submit" class="btn btn-primary">✓ Log Session to Org</button>
+        </form>
+        <div id="dilationLogList" class="task-list"></div>
+      </div>
+
+      <!-- Configure Sizes -->
+      <div class="panel">
+        <div class="section-head">
+          <div>
+            <h2>Configure Dilator Sizes</h2>
+            <div class="section-sub">Toggle 1, 2, or 3+ sizes on/off and set minutes per size (saved automatically)</div>
+          </div>
+          <button class="btn btn-sm" id="btnAddDilatorSize">+ Add Size</button>
+        </div>
+        <div id="dilationConfigList" style="display:flex;flex-direction:column;gap:8px;"></div>
+      </div>
+    </div>
+  </section>
 </main>
 
 <!-- Capture Modal -->
@@ -901,9 +1220,33 @@
         </select>
       </div>
     </div>
+    <div style="display:grid;grid-template-columns:1.1fr 0.8fr 0.9fr;gap:8px;">
+      <div class="field">
+        <label for="capSchedDate">Scheduled (opt.)</label>
+        <input id="capSchedDate" type="date" />
+      </div>
+      <div class="field">
+        <label for="capSchedTime">Time</label>
+        <input id="capSchedTime" type="time" />
+      </div>
+      <div class="field">
+        <label for="capSchedRep">Repeat</label>
+        <select id="capSchedRep">
+          <option value="">Once</option>
+          <option value=".+1d">Daily (.+1d)</option>
+          <option value="+1d">Strict daily (+1d)</option>
+          <option value=".+2d">Every 2d (.+2d)</option>
+          <option value="+1w">Weekly (+1w)</option>
+          <option value=".+30d">Monthly (.+30d)</option>
+        </select>
+      </div>
+    </div>
+    <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-muted);cursor:pointer;">
+      <input id="capIsHabit" type="checkbox" /> Track as Org habit (:STYLE: habit)
+    </label>
     <div class="field">
       <label for="capTags">Tags (comma-separated, optional)</label>
-      <input id="capTags" type="text" placeholder="e.g. crypto, blog" />
+      <input id="capTags" type="text" placeholder="e.g. crypto, blog, meds" />
     </div>
     <div class="modal-foot">
       <button type="button" class="btn" id="btnCancelCap">Cancel</button>
@@ -955,6 +1298,20 @@
       </div>
     </div>
     <div id="editTaskFields" style="display:flex;flex-direction:column;gap:12px;">
+      <div style="display:grid;grid-template-columns:1.1fr 0.8fr 0.9fr;gap:8px;">
+        <div class="field">
+          <label for="editSchedDate">Scheduled</label>
+          <input id="editSchedDate" type="date" />
+        </div>
+        <div class="field">
+          <label for="editSchedTime">Time</label>
+          <input id="editSchedTime" type="time" />
+        </div>
+        <div class="field">
+          <label for="editSchedRep">Repeat</label>
+          <input id="editSchedRep" type="text" placeholder=".+1d / +1w" />
+        </div>
+      </div>
       <div class="field">
         <label for="editEffort">Effort (e.g. 1:00)</label>
         <input id="editEffort" type="text" placeholder="1:00" />
@@ -1157,6 +1514,18 @@
     };
   }
 
+  let activeAreaFilter = "all";
+  let showHeldAreas = true;
+  let showAllOverdue = false;
+
+  function switchTab(tab) {
+    activeTab = tab;
+    document.querySelectorAll("#navTabs .nav-tab").forEach(b => {
+      b.classList.toggle("active", b.dataset.tab === tab);
+    });
+    applyTabVisibility();
+  }
+
   function applyTabVisibility() {
     const show = (id, cond) => document.getElementById(id).classList.toggle("hidden", !cond);
     show("secKpi", activeTab === "overview");
@@ -1164,14 +1533,14 @@
     show("secProjects", activeTab === "overview" || activeTab === "projects");
     show("secWriting", activeTab === "overview" || activeTab === "writing");
     show("secReadingInbox", activeTab === "overview" || activeTab === "reading");
+    show("secAgenda", activeTab === "agenda");
+    show("secDilation", activeTab === "dilation");
   }
 
   document.getElementById("navTabs").addEventListener("click", (e) => {
     const btn = e.target.closest(".nav-tab");
     if (!btn) return;
-    activeTab = btn.dataset.tab;
-    document.querySelectorAll(".nav-tab").forEach(b => b.classList.toggle("active", b === btn));
-    applyTabVisibility();
+    switchTab(btn.dataset.tab);
   });
 
   document.getElementById("btnRefresh").addEventListener("click", () => {
@@ -1222,38 +1591,40 @@
     const totalTasks = projects.reduce((a, p) => a + p.total, 0);
     const doneTasks = projects.reduce((a, p) => a + p.done, 0);
     const wipTasks = projects.reduce((a, p) => a + p.inProgress, 0);
-    const allHabits = state.habits || [];
-    const focusHabits = allHabits.filter(h => h.isProjectHabit);
-    const kpiHabits = focusHabits.length ? focusHabits : allHabits;
-    const habitsDone = kpiHabits.filter(h => h.doneToday).length;
+    const today = state.meta?.today || new Date().toISOString().slice(0, 10);
+    const agenda = state.agenda || [];
+    const todayDue = agenda.filter(a => a.agendaDate === today).length;
+    const overdueCount = agenda.filter(a => a.agendaDate && a.agendaDate < today).length;
+    const doneTodayCount = (state.completedToday || []).length;
     const writing = state.writing || [];
     const drafts = writing.filter(w => ["OUTLINE", "DRAFT", "EDIT"].includes(w.state)).length;
     const ideas = writing.filter(w => w.state === "IDEA").length;
     const readingOpen = (state.reading || []).filter(r => r.stateType !== "done" && r.stateType !== "cxld").length;
+    const dilationToday = state.dilation?.sessionsToday || 0;
 
     document.getElementById("secKpi").innerHTML = `
-      <div class="kpi-card ${wipTasks > 4 ? "warn" : ""}">
-        <div class="kpi-label">In Progress (WIP)</div>
-        <div class="kpi-value">${wipTasks}</div>
-        <div class="kpi-sub">${wipTasks > 4 ? "High WIP — pace gently!" : "Healthy focus load"}</div>
+      <div class="kpi-card ${overdueCount > 0 ? "warn" : ""}" data-switch-tab="agenda" style="cursor:pointer;">
+        <div class="kpi-label">Agenda Today ↗</div>
+        <div class="kpi-value">${todayDue} due</div>
+        <div class="kpi-sub">${overdueCount} overdue · ${doneTodayCount} done today</div>
       </div>
-      <div class="kpi-card">
-        <div class="kpi-label">Projects Progress</div>
+      <div class="kpi-card" data-switch-tab="dilation" style="cursor:pointer;">
+        <div class="kpi-label">SRS Dilation ↗</div>
+        <div class="kpi-value">${dilationToday} / 2</div>
+        <div class="kpi-sub">${dilationToday >= 2 ? "Both sessions logged today!" : "Open timer (Space to start)"}</div>
+      </div>
+      <div class="kpi-card ${wipTasks > 4 ? "warn" : ""}" data-switch-tab="projects" style="cursor:pointer;">
+        <div class="kpi-label">Projects &amp; WIP</div>
         <div class="kpi-value">${doneTasks}/${totalTasks}</div>
-        <div class="kpi-sub">${projects.length} active parallel tracks</div>
+        <div class="kpi-sub">${wipTasks} in progress · ${projects.length} active</div>
       </div>
-      <div class="kpi-card">
-        <div class="kpi-label">Project Habits Today</div>
-        <div class="kpi-value">${habitsDone}/${kpiHabits.length}</div>
-        <div class="kpi-sub">${allHabits.length} total habits tracked</div>
-      </div>
-      <div class="kpi-card">
+      <div class="kpi-card" data-switch-tab="writing" style="cursor:pointer;">
         <div class="kpi-label">Writing Pipeline</div>
         <div class="kpi-value">${drafts} active</div>
         <div class="kpi-sub">${ideas} ideas · ${writing.filter(w => w.state === "PUBLISHED").length} published</div>
       </div>
-      <div class="kpi-card">
-        <div class="kpi-label">Reading Queue</div>
+      <div class="kpi-card" data-switch-tab="reading" style="cursor:pointer;">
+        <div class="kpi-label">Reading &amp; Inbox</div>
         <div class="kpi-value">${readingOpen}</div>
         <div class="kpi-sub">${(state.inbox || []).length} open in inbox</div>
       </div>
@@ -1516,11 +1887,168 @@
     `).join("") : `<div class="empty">Inbox zero! 🎉</div>`;
   }
 
+  function formatDayHeading(isoDate, today) {
+    if (isoDate === today) return `Today · ${isoDate}`;
+    const d = new Date(isoDate + "T12:00:00");
+    const t = new Date(today + "T12:00:00");
+    const diff = Math.round((d - t) / 86400000);
+    const wd = d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+    if (diff === 1) return `Tomorrow · ${wd}`;
+    if (diff === -1) return `Yesterday · ${wd}`;
+    return wd;
+  }
+
+  function agendaRowHtml(item, idx, showReschedToday = false) {
+    const timeStr = item.agendaTime ? `<span class="time-chip">${esc(item.agendaTime)}</span>` : "";
+    const repStr = item.schedRepeater ? `<span class="badge" style="font-family:var(--mono);font-size:10px;">${esc(item.schedRepeater)}</span>` : "";
+    const kindBadge = item.agendaKind === "deadline" ? `<span class="badge badge-stuck">DL</span>` : "";
+    return `
+      <div class="task-row state-${esc(item.stateType)}">
+        <button class="habit-check" data-done-file="${esc(item.file)}" data-done-line="${item.line}" data-done-title="${esc(item.title)}" title="Mark V DONE in Org">✓</button>
+        ${timeStr}
+        ${kindBadge}
+        ${item.priority ? `<span class="prio-pill prio-${esc(item.priority)}">${esc(item.priority)}</span>` : ""}
+        <div style="flex:1;min-width:0;">
+          <div class="task-title" data-jump-file="${esc(item.file)}" data-jump-line="${item.line}" data-jump-title="${esc(item.title)}">${esc(item.title)}</div>
+          <div class="habit-proj">${esc(item.project)}${item.agendaDate ? ` · ${esc(item.agendaDate)}` : ""} ${repStr}</div>
+        </div>
+        <div class="task-actions">
+          ${showReschedToday ? `<button class="btn btn-sm" data-resched-file="${esc(item.file)}" data-resched-line="${item.line}" data-resched-title="${esc(item.title)}" title="Move SCHEDULED to today (keeps time & repeater)">→ Today</button>` : ""}
+          <button class="icon-btn" data-edit-kind="agenda" data-edit-idx="${idx}" title="Edit task / schedule">✎</button>
+          <button class="icon-btn" data-jump-file="${esc(item.file)}" data-jump-line="${item.line}" data-jump-title="${esc(item.title)}" title="Jump in Emacs">↗</button>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderAgenda() {
+    const today = state.meta?.today || new Date().toISOString().slice(0, 10);
+    const horizonDate = (() => {
+      const d = new Date(today + "T12:00:00");
+      d.setDate(d.getDate() + 14);
+      return d.toISOString().slice(0, 10);
+    })();
+
+    const all = (state.agenda || []).map((a, idx) => ({ ...a, _idx: idx }));
+    const sortByTimePrio = (a, b) => {
+      const dateCmp = (a.agendaDate || "").localeCompare(b.agendaDate || "");
+      if (dateCmp !== 0) return dateCmp;
+      const ta = a.agendaTime || "99:99";
+      const tb = b.agendaTime || "99:99";
+      if (ta !== tb) return ta.localeCompare(tb);
+      const po = { A: 1, B: 2, C: 3, D: 4, E: 5, "": 6 };
+      return (po[a.priority] || 6) - (po[b.priority] || 6);
+    };
+
+    const overdue = all.filter(a => a.agendaDate && a.agendaDate < today).sort(sortByTimePrio);
+    const todayItems = all.filter(a => a.agendaDate === today).sort(sortByTimePrio);
+    const upcoming = all.filter(a => a.agendaDate > today && a.agendaDate <= horizonDate).sort(sortByTimePrio);
+
+    let html = "";
+
+    // Today
+    html += `<div class="agenda-group">
+      <div class="agenda-day-label today"><span>${esc(formatDayHeading(today, today))}</span><span>${todayItems.length} scheduled</span></div>
+      ${todayItems.length ? todayItems.map(a => agendaRowHtml(a, a._idx, false)).join("") : `<div class="empty">Nothing scheduled for today — enjoy a calm day or schedule a routine!</div>`}
+    </div>`;
+
+    // Overdue
+    if (overdue.length) {
+      const shownOverdue = showAllOverdue ? overdue : overdue.slice(0, 6);
+      html += `<div class="agenda-group">
+        <div class="agenda-day-label overdue"><span>Overdue</span><span>${overdue.length} items</span></div>
+        ${shownOverdue.map(a => agendaRowHtml(a, a._idx, true)).join("")}
+        ${overdue.length > 6 ? `<button type="button" class="btn btn-sm btn-ghost" id="btnToggleOverdue" style="justify-content:center;">${showAllOverdue ? "▲ Show fewer overdue" : `▼ Show all ${overdue.length} overdue (+${overdue.length - 6} more)`}</button>` : ""}
+      </div>`;
+    }
+
+    // Upcoming grouped by date
+    const byDay = new Map();
+    upcoming.forEach(a => {
+      if (!byDay.has(a.agendaDate)) byDay.set(a.agendaDate, []);
+      byDay.get(a.agendaDate).push(a);
+    });
+    if (byDay.size) {
+      for (const [d, list] of byDay.entries()) {
+        html += `<div class="agenda-group">
+          <div class="agenda-day-label"><span>${esc(formatDayHeading(d, today))}</span><span>${list.length}</span></div>
+          ${list.map(a => agendaRowHtml(a, a._idx, false)).join("")}
+        </div>`;
+      }
+    } else {
+      html += `<div class="empty">No upcoming scheduled items in the next 14 days.</div>`;
+    }
+
+    document.getElementById("agendaSchedule").innerHTML = html;
+
+    // Completed today
+    const doneToday = state.completedToday || [];
+    document.getElementById("completedTodayCount").textContent = `${doneToday.length} today`;
+    const cList = document.getElementById("completedTodayList");
+    cList.innerHTML = doneToday.length ? doneToday.map(it => {
+      const times = (it.completedTimes || []).filter(Boolean).join(", ");
+      return `
+        <div class="task-row">
+          <span class="badge badge-garden" style="cursor:default;">✓ ${esc(times || "today")}</span>
+          <div style="flex:1;min-width:0;">
+            <div class="task-title" data-jump-file="${esc(it.file)}" data-jump-line="${it.line}" data-jump-title="${esc(it.title)}">${esc(it.title)}</div>
+            <div class="habit-proj">${esc(it.project)}</div>
+          </div>
+          <button class="icon-btn" data-jump-file="${esc(it.file)}" data-jump-line="${it.line}" data-jump-title="${esc(it.title)}" title="Jump in Emacs">↗</button>
+        </div>
+      `;
+    }).join("") : `<div class="empty">Nothing marked V DONE yet today.</div>`;
+
+    // Areas & Maintenance browser
+    const areas = state.areas || [];
+    const pillsEl = document.getElementById("areaPills");
+    pillsEl.innerHTML = `
+      <button class="area-pill ${activeAreaFilter === "all" ? "active" : ""}" data-area-filter="all">All Areas</button>
+      ${areas.map(ar => `
+        <button class="area-pill ${activeAreaFilter === ar.id ? "active" : ""}" data-area-filter="${esc(ar.id)}">${esc(ar.title)} (${ar.openCount}${ar.holdCount ? `+${ar.holdCount}h` : ""})</button>
+      `).join("")}
+    `;
+
+    const visibleAreas = activeAreaFilter === "all" ? areas : areas.filter(a => a.id === activeAreaFilter);
+    const flatTasks = [];
+    visibleAreas.forEach(ar => {
+      const aIdx = areas.indexOf(ar);
+      (ar.tasks || []).forEach((t, tIdx) => {
+        const isHold = (t.state || "").toUpperCase().includes("HOLD");
+        if (!showHeldAreas && isHold) return;
+        flatTasks.push({ ...t, _areaIdx: aIdx, _taskIdx: tIdx, _areaTitle: ar.title });
+      });
+    });
+
+    const aList = document.getElementById("areaTaskList");
+    aList.innerHTML = flatTasks.length ? flatTasks.slice(0, 60).map(t => `
+      <div class="task-row state-${esc(t.stateType)}">
+        ${stateSelectHtml(t, ORG_STATES)}
+        ${t.priority ? `<span class="prio-pill prio-${esc(t.priority)}">${esc(t.priority)}</span>` : ""}
+        <div style="flex:1;min-width:0;">
+          <div class="task-title" data-jump-file="${esc(t.file)}" data-jump-line="${t.line}" data-jump-title="${esc(t.title)}">${esc(t.title)}</div>
+          <div class="habit-proj">${esc(t._areaTitle)}${t.schedDate ? ` · ${esc(t.schedDate)}${t.schedTime ? " " + esc(t.schedTime) : ""}${t.schedRepeater ? " " + esc(t.schedRepeater) : ""}` : ""}</div>
+        </div>
+        <div class="task-actions">
+          <button class="icon-btn" data-edit-kind="area" data-edit-area="${t._areaIdx}" data-edit-idx="${t._taskIdx}" title="Edit task / schedule">✎</button>
+          <button class="icon-btn" data-jump-file="${esc(t.file)}" data-jump-line="${t.line}" data-jump-title="${esc(t.title)}" title="Jump in Emacs">↗</button>
+        </div>
+      </div>
+    `).join("") : `<div class="empty">No matching area tasks.</div>`;
+  }
+
+  document.getElementById("btnToggleHold").addEventListener("click", (e) => {
+    showHeldAreas = !showHeldAreas;
+    e.target.textContent = showHeldAreas ? "Hide Held" : "Show Held";
+    renderAgenda();
+  });
+
   function populateCaptureTargets() {
     const sel = document.getElementById("capTarget");
     if (!state) return;
     const opts = [];
     (state.projects || []).forEach(p => opts.push({ value: p.file, label: `Project: ${p.title}` }));
+    (state.areas || []).forEach(a => opts.push({ value: a.file, label: `Area: ${a.title}` }));
     if (state.meta?.writingFile) {
       opts.push({ value: `writing::hugo::${state.meta.writingFile}`, label: "Writing: Hugo Blog (Org → ox-hugo)" });
       opts.push({ value: `writing::garden::${state.meta.writingFile}`, label: "Writing: Quartz Garden (Markdown)" });
@@ -1540,12 +2068,60 @@
     renderProjects();
     renderWriting();
     renderReadingAndInbox();
+    renderAgenda();
+    renderDilationLog();
     populateCaptureTargets();
     applyTabVisibility();
   }
 
   // Event delegation for clicks & selects
   document.addEventListener("click", (e) => {
+    const tabSwitch = e.target.closest("[data-switch-tab]");
+    if (tabSwitch) {
+      switchTab(tabSwitch.dataset.switchTab);
+      return;
+    }
+
+    const areaPill = e.target.closest("[data-area-filter]");
+    if (areaPill) {
+      activeAreaFilter = areaPill.dataset.areaFilter;
+      renderAgenda();
+      return;
+    }
+
+    if (e.target.closest("#btnToggleOverdue")) {
+      showAllOverdue = !showAllOverdue;
+      renderAgenda();
+      return;
+    }
+
+    const doneBtn = e.target.closest("[data-done-file]");
+    if (doneBtn) {
+      send({
+        type: "set-state",
+        file: doneBtn.dataset.doneFile,
+        line: Number(doneBtn.dataset.doneLine),
+        title: doneBtn.dataset.doneTitle,
+        state: "V DONE"
+      });
+      showToast(`Completed: ${doneBtn.dataset.doneTitle}`);
+      return;
+    }
+
+    const reschedBtn = e.target.closest("[data-resched-file]");
+    if (reschedBtn) {
+      const today = state?.meta?.today || new Date().toISOString().slice(0, 10);
+      send({
+        type: "reschedule",
+        file: reschedBtn.dataset.reschedFile,
+        line: Number(reschedBtn.dataset.reschedLine),
+        title: reschedBtn.dataset.reschedTitle,
+        date: today
+      });
+      showToast(`Rescheduled to today: ${reschedBtn.dataset.reschedTitle}`);
+      return;
+    }
+
     const jump = e.target.closest("[data-jump-file]");
     if (jump) {
       send({
@@ -1624,7 +2200,11 @@
       if (kind === "writing") item = (state.writing || [])[idx];
       else if (kind === "reading") item = (state.reading || [])[idx];
       else if (kind === "inbox") item = (state.inbox || [])[idx];
-      else if (kind === "project") {
+      else if (kind === "agenda") item = (state.agenda || [])[idx];
+      else if (kind === "area") {
+        const a = (state.areas || [])[Number(editBtn.dataset.editArea)];
+        item = a && (a.tasks || [])[idx];
+      } else if (kind === "project") {
         const p = (state.projects || [])[Number(editBtn.dataset.editProj)];
         item = p && (p.tasks || [])[idx];
       }
@@ -1742,6 +2322,14 @@
   }
 
   document.getElementById("btnCapture").addEventListener("click", () => openCapture());
+  document.getElementById("btnAddScheduled").addEventListener("click", () => {
+    const today = state?.meta?.today || new Date().toISOString().slice(0, 10);
+    const defaultArea = (state?.areas || []).find(a => a.id === activeAreaFilter)
+      || (state?.areas || []).find(a => a.id === "hrt" || a.id === "health")
+      || (state?.areas || [])[0];
+    openCapture(defaultArea?.file || state?.meta?.inboxFile || null, "> TODO");
+    document.getElementById("capSchedDate").value = today;
+  });
   document.getElementById("btnNewPost").addEventListener("click", () => {
     const defaultBlog = writingFilter === "garden" ? "garden" : "hugo";
     const targetVal = state?.meta?.writingFile
@@ -1779,10 +2367,26 @@
     const title = document.getElementById("capTitle").value.trim();
     const st = document.getElementById("capState").value;
     const prio = document.getElementById("capPrio").value;
+    const schedDate = document.getElementById("capSchedDate").value;
+    const schedTime = document.getElementById("capSchedTime").value;
+    const schedRepeater = document.getElementById("capSchedRep").value;
+    const isHabit = document.getElementById("capIsHabit").checked;
     const tags = document.getElementById("capTags").value
       .split(",").map(s => s.trim().replace(/^#/, "")).filter(Boolean);
     if (!file || !title) return;
-    send({ type: "add-task", file, title, state: st, priority: prio, tags, target });
+    send({
+      type: "add-task",
+      file,
+      title,
+      state: st,
+      priority: prio,
+      tags,
+      target,
+      schedDate,
+      schedTime,
+      schedRepeater,
+      isHabit
+    });
     closeCapture();
     showToast(`Captured: ${title}`);
   });
@@ -1807,7 +2411,9 @@
       writing: "Edit Writing Card",
       project: "Edit Project Task",
       reading: "Edit Reading Item",
-      inbox: "Edit Inbox Item"
+      inbox: "Edit Inbox Item",
+      agenda: "Edit Agenda Task",
+      area: "Edit Maintenance Task"
     };
     document.getElementById("editModalTitle").textContent = titleLabels[kind] || "Edit Item";
     document.getElementById("editTitle").value = item.title || "";
@@ -1824,6 +2430,9 @@
     document.getElementById("editSource").value = item.source || "";
     document.getElementById("editGarden").value = item.garden || "";
     document.getElementById("editEffort").value = item.effort || "";
+    document.getElementById("editSchedDate").value = item.schedDate || "";
+    document.getElementById("editSchedTime").value = item.schedTime || "";
+    document.getElementById("editSchedRep").value = item.schedRepeater || "";
     syncEditTargetFields();
     editModal.classList.add("open");
     document.getElementById("editTitle").focus();
@@ -1865,6 +2474,9 @@
       }
     } else {
       payload.effort = document.getElementById("editEffort").value.trim();
+      payload.schedDate = document.getElementById("editSchedDate").value;
+      payload.schedTime = document.getElementById("editSchedTime").value;
+      payload.schedRepeater = document.getElementById("editSchedRep").value.trim();
       if (editingCtx.kind !== "reading") {
         payload.garden = document.getElementById("editGarden").value.trim();
       }
@@ -1944,11 +2556,333 @@
     showToast(`Created project: ${title}`);
   });
 
+  // =========================================================================
+  // SRS Dilation Multi-Size Timer
+  // =========================================================================
+  const DILATION_KEY = "org-project-ui-dilation-sizes-v1";
+  const DEFAULT_DILATION_SIZES = [
+    { id: "s1", name: "Size 1", minutes: 10, color: "#a855f7", enabled: true },
+    { id: "s2", name: "Size 2", minutes: 10, color: "#38bdf8", enabled: true },
+    { id: "s3", name: "Size 3", minutes: 10, color: "#34d399", enabled: false }
+  ];
+
+  let dilationSizes = (() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(DILATION_KEY) || "null");
+      if (Array.isArray(saved) && saved.length) return saved;
+    } catch (_) {}
+    return DEFAULT_DILATION_SIZES.map(s => ({ ...s }));
+  })();
+
+  let dilationMuted = localStorage.getItem("org-project-ui-dilation-muted") === "1";
+  let dilationIdx = 0; // index into enabledSizes
+  let dilationCompleted = new Set(); // size ids completed in current session
+  let dilationRunning = false;
+  let dilationRemainingSec = 600;
+  let dilationTotalStageSec = 600;
+  let dilationEndMs = 0;
+  let dilationRaf = null;
+  let dilationSessionDone = false;
+
+  function saveDilationSizes() {
+    localStorage.setItem(DILATION_KEY, JSON.stringify(dilationSizes));
+  }
+
+  function enabledDilationSizes() {
+    const en = dilationSizes.filter(s => s.enabled);
+    return en.length ? en : [dilationSizes[0]];
+  }
+
+  function playGentleChime(isFinal = false) {
+    if (dilationMuted) return;
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      const ctx = new Ctx();
+      const notes = isFinal ? [523.25, 659.25, 783.99, 1046.5] : [523.25, 659.25, 783.99];
+      notes.forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.value = freq;
+        const t0 = ctx.currentTime + i * 0.22;
+        gain.gain.setValueAtTime(0.0001, t0);
+        gain.gain.exponentialRampToValueAtTime(0.18, t0 + 0.04);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.85);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t0);
+        osc.stop(t0 + 0.9);
+      });
+    } catch (_) {}
+  }
+
+  function formatMmSs(sec) {
+    const s = Math.max(0, Math.ceil(sec));
+    const m = String(Math.floor(s / 60)).padStart(2, "0");
+    const r = String(s % 60).padStart(2, "0");
+    return `${m}:${r}`;
+  }
+
+  function loadDilationStage(idx, keepStatus = false) {
+    const en = enabledDilationSizes();
+    dilationIdx = Math.max(0, Math.min(idx, en.length - 1));
+    const cur = en[dilationIdx];
+    dilationRunning = false;
+    dilationSessionDone = false;
+    clearInterval(dilationRaf);
+    dilationTotalStageSec = Math.max(1, Math.round((Number(cur.minutes) || 10) * 60));
+    dilationRemainingSec = dilationTotalStageSec;
+    renderDilationUi(keepStatus ? null : "Ready — press Space when positioned comfortably");
+  }
+
+  function pauseDilation(statusText = "Paused — press Space to resume") {
+    if (dilationRunning) {
+      dilationRemainingSec = Math.max(0, (dilationEndMs - Date.now()) / 1000);
+      dilationRunning = false;
+      clearInterval(dilationRaf);
+    }
+    renderDilationUi(statusText);
+  }
+
+  function startDilation() {
+    if (dilationSessionDone) {
+      dilationCompleted.clear();
+      loadDilationStage(0, true);
+    }
+    if (dilationRemainingSec <= 0) {
+      loadDilationStage(dilationIdx, true);
+    }
+    dilationRunning = true;
+    dilationEndMs = Date.now() + dilationRemainingSec * 1000;
+    clearInterval(dilationRaf);
+    dilationRaf = setInterval(tickDilation, 200);
+    renderDilationUi("Running — breathe & relax, press Space anytime to pause");
+  }
+
+  function toggleDilation() {
+    if (dilationRunning) pauseDilation();
+    else startDilation();
+  }
+
+  function completeCurrentDilationStage() {
+    const en = enabledDilationSizes();
+    const cur = en[dilationIdx];
+    dilationCompleted.add(cur.id);
+    dilationRunning = false;
+    clearInterval(dilationRaf);
+    if (dilationIdx + 1 < en.length) {
+      playGentleChime(false);
+      const nextIdx = dilationIdx + 1;
+      const next = en[nextIdx];
+      loadDilationStage(nextIdx, true);
+      renderDilationUi(`${cur.name} complete! Switch calmly to ${next.name}, then press Space.`);
+      showToast(`${cur.name} done — ready for ${next.name}`);
+    } else {
+      playGentleChime(true);
+      dilationRemainingSec = 0;
+      dilationSessionDone = true;
+      renderDilationUi("Session complete! Log it to srs-diary.org below whenever you're ready.");
+      showToast("Dilation session complete!");
+    }
+  }
+
+  function tickDilation() {
+    if (!dilationRunning) return;
+    dilationRemainingSec = Math.max(0, (dilationEndMs - Date.now()) / 1000);
+    if (dilationRemainingSec <= 0) {
+      completeCurrentDilationStage();
+    } else {
+      renderDilationClockOnly();
+    }
+  }
+
+  function renderDilationClockOnly() {
+    const en = enabledDilationSizes();
+    const cur = en[dilationIdx] || en[0];
+    document.getElementById("dilationClock").textContent = formatMmSs(dilationRemainingSec);
+    const pct = dilationTotalStageSec > 0
+      ? Math.min(100, Math.max(0, ((dilationTotalStageSec - dilationRemainingSec) / dilationTotalStageSec) * 100))
+      : 0;
+    const fill = document.getElementById("dilationProgressFill");
+    fill.style.width = `${pct.toFixed(1)}%`;
+    fill.style.background = cur.color || "var(--pink)";
+  }
+
+  function renderDilationUi(statusMsg = null) {
+    const en = enabledDilationSizes();
+    if (dilationIdx >= en.length) dilationIdx = 0;
+    const cur = en[dilationIdx] || en[0];
+
+    document.getElementById("dilationStages").innerHTML = en.map((s, i) => `
+      <button type="button" class="stage-pill ${i === dilationIdx ? "active" : ""} ${dilationCompleted.has(s.id) ? "done" : ""}" data-dilation-stage="${i}" style="${i === dilationIdx ? `border-color:${esc(s.color)}` : ""}">
+        <span class="stage-dot" style="background:${esc(s.color)}"></span>
+        <span>${dilationCompleted.has(s.id) ? "✓ " : ""}${esc(s.name)}</span>
+        <span style="color:var(--text-muted);font-size:12px;">${s.minutes}m</span>
+      </button>
+    `).join("");
+
+    document.getElementById("dilationActiveDot").style.background = cur.color || "var(--pink)";
+    document.getElementById("dilationStageLabel").textContent = cur.name;
+    document.getElementById("dilationStageStep").textContent = `Size ${dilationIdx + 1} of ${en.length}`;
+    document.getElementById("dilationHero").classList.toggle("running", dilationRunning);
+    document.getElementById("btnDilationToggle").textContent = dilationRunning
+      ? "⏸ Pause (Space)"
+      : (dilationSessionDone ? "▶ Start New Session (Space)" : "▶ Start (Space)");
+    document.getElementById("btnDilationMute").textContent = dilationMuted ? "🔇 Muted" : "🔔 Chime On";
+    if (statusMsg !== null) {
+      document.getElementById("dilationStatusText").textContent = statusMsg;
+    }
+    renderDilationClockOnly();
+    renderDilationConfig();
+  }
+
+  function renderDilationConfig() {
+    const list = document.getElementById("dilationConfigList");
+    list.innerHTML = dilationSizes.map((s, idx) => `
+      <div class="size-config-row" data-size-idx="${idx}">
+        <input type="checkbox" data-size-field="enabled" ${s.enabled ? "checked" : ""} title="Include in session" />
+        <input type="color" data-size-field="color" value="${esc(s.color)}" style="width:32px;height:30px;padding:1px;border:1px solid var(--border);border-radius:6px;background:var(--bg);cursor:pointer;" />
+        <input type="text" data-size-field="name" value="${esc(s.name)}" placeholder="Size name" />
+        <div style="display:flex;align-items:center;gap:4px;">
+          <input type="number" data-size-field="minutes" min="1" max="90" value="${s.minutes}" style="width:62px;" />
+          <span style="font-size:12px;color:var(--text-muted);">min</span>
+        </div>
+        <button type="button" class="icon-btn" data-remove-size="${idx}" title="Remove size" ${dilationSizes.length <= 1 ? "disabled" : ""}>✕</button>
+      </div>
+    `).join("");
+  }
+
+  function renderDilationLog() {
+    const dil = state?.dilation;
+    const todayCount = dil?.sessionsToday || 0;
+    document.getElementById("dilationTodayBadge").textContent = `Sessions today: ${todayCount} / 2`;
+    const entries = dil?.entries || [];
+    const el = document.getElementById("dilationLogList");
+    el.innerHTML = entries.length ? entries.map(e => `
+      <div class="task-row">
+        <span class="time-chip">${esc(e.date)}${e.time ? " " + esc(e.time) : ""}</span>
+        <span style="flex:1;font-size:13px;">${esc(e.summary)}</span>
+      </div>
+    `).join("") : `<div class="empty">No dilation sessions logged in srs-diary.org yet.</div>`;
+  }
+
+  document.getElementById("dilationStages").addEventListener("click", (e) => {
+    const pill = e.target.closest("[data-dilation-stage]");
+    if (!pill) return;
+    loadDilationStage(Number(pill.dataset.dilationStage));
+  });
+
+  document.getElementById("btnDilationToggle").addEventListener("click", toggleDilation);
+  document.getElementById("btnDilationPlus1").addEventListener("click", () => {
+    dilationRemainingSec += 60;
+    dilationTotalStageSec += 60;
+    if (dilationRunning) dilationEndMs += 60000;
+    renderDilationClockOnly();
+    showToast("+1 min added");
+  });
+  document.getElementById("btnDilationNext").addEventListener("click", () => {
+    const en = enabledDilationSizes();
+    if (dilationIdx + 1 < en.length) {
+      dilationCompleted.add(en[dilationIdx].id);
+      loadDilationStage(dilationIdx + 1);
+    } else {
+      completeCurrentDilationStage();
+    }
+  });
+  document.getElementById("btnDilationResetStage").addEventListener("click", () => {
+    loadDilationStage(dilationIdx);
+  });
+  document.getElementById("btnDilationResetAll").addEventListener("click", () => {
+    dilationCompleted.clear();
+    loadDilationStage(0);
+  });
+  document.getElementById("btnDilationMute").addEventListener("click", () => {
+    dilationMuted = !dilationMuted;
+    localStorage.setItem("org-project-ui-dilation-muted", dilationMuted ? "1" : "0");
+    renderDilationUi(null);
+  });
+  document.getElementById("btnOpenSrsOrg").addEventListener("click", () => {
+    if (state?.meta?.srsFile) {
+      send({ type: "jump", file: state.meta.srsFile, line: 1, title: "SRS Recovery Diary" });
+    }
+  });
+
+  document.getElementById("btnAddDilatorSize").addEventListener("click", () => {
+    const palette = ["#a855f7", "#38bdf8", "#34d399", "#f59e0b", "#ec4899"];
+    const nextNum = dilationSizes.length + 1;
+    dilationSizes.push({
+      id: "s" + Date.now(),
+      name: `Size ${nextNum}`,
+      minutes: 10,
+      color: palette[(nextNum - 1) % palette.length],
+      enabled: true
+    });
+    saveDilationSizes();
+    renderDilationUi(null);
+  });
+
+  document.getElementById("dilationConfigList").addEventListener("change", (e) => {
+    const row = e.target.closest("[data-size-idx]");
+    if (!row) return;
+    const idx = Number(row.dataset.sizeIdx);
+    const field = e.target.dataset.sizeField;
+    if (!field || !dilationSizes[idx]) return;
+    if (field === "enabled") dilationSizes[idx].enabled = e.target.checked;
+    else if (field === "minutes") dilationSizes[idx].minutes = Math.max(1, Math.min(90, Number(e.target.value) || 10));
+    else dilationSizes[idx][field] = e.target.value;
+    saveDilationSizes();
+    if (!dilationRunning) loadDilationStage(Math.min(dilationIdx, enabledDilationSizes().length - 1), true);
+    else renderDilationUi(null);
+  });
+
+  document.getElementById("dilationConfigList").addEventListener("click", (e) => {
+    const rm = e.target.closest("[data-remove-size]");
+    if (!rm || dilationSizes.length <= 1) return;
+    dilationSizes.splice(Number(rm.dataset.removeSize), 1);
+    saveDilationSizes();
+    loadDilationStage(0);
+  });
+
+  document.getElementById("dilationLogForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const en = enabledDilationSizes();
+    const doneStages = en.filter(s => dilationCompleted.has(s.id));
+    const logged = doneStages.length ? doneStages : en;
+    const stagesStr = logged.map(s => `${s.name} (${s.minutes}m)`).join(" → ");
+    const totalMin = logged.reduce((a, s) => a + (Number(s.minutes) || 0), 0);
+    const note = document.getElementById("dilationNoteInput").value.trim();
+    send({ type: "log-dilation", stages: stagesStr, totalMin, note });
+    document.getElementById("dilationNoteInput").value = "";
+    showToast("Logged dilation session to srs-diary.org");
+  });
+
+  // Init dilation timer display
+  loadDilationStage(0);
+
   document.addEventListener("keydown", (e) => {
+    const anyModalOpen = modal.classList.contains("open")
+      || editModal.classList.contains("open")
+      || newProjModal.classList.contains("open");
     if (e.key === "Escape") {
       if (modal.classList.contains("open")) closeCapture();
       if (editModal.classList.contains("open")) closeEditModal();
       if (newProjModal.classList.contains("open")) closeNewProjectModal();
+      return;
+    }
+    // Dilation tab keyboard shortcuts (ignore when typing or in modals)
+    const tag = (e.target && e.target.tagName || "").toUpperCase();
+    const typing = ["INPUT", "TEXTAREA", "SELECT"].includes(tag) || e.target?.isContentEditable;
+    if (activeTab === "dilation" && !anyModalOpen && !typing) {
+      if (e.code === "Space" || e.key === " ") {
+        e.preventDefault();
+        toggleDilation();
+      } else if (e.key === "n" || e.key === "N") {
+        e.preventDefault();
+        document.getElementById("btnDilationNext").click();
+      } else if (e.key === "r" || e.key === "R") {
+        e.preventDefault();
+        loadDilationStage(dilationIdx);
+      }
     }
   });
 
