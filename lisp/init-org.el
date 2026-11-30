@@ -57,14 +57,32 @@
 ;; (defvar org-mo611-file (concat org-directory "roam/" "20230304135847-unicamp_mo611_teleprocessamento_e_redes.org"))
 ;; (defvar org-mo601-file (concat org-directory "roam/" "20230304142110-unicamp_mo601_arquitetura_de_computadores_ii.org"))
 
-(setq org-agenda-files (append (directory-files-recursively org-agenda-directory ".org$")
-                        (list org-study-backlog-file)))
-
 (defvar org-capture-todo-file (concat org-agenda-directory "inbox.org"))
+(defvar org-capture-writing-file (concat org-agenda-directory "writing.org"))
+(defvar org-reading-list-file (concat org-directory "roam/reading_list.org"))
 (defvar org-capture-wishlist-file (concat org-agenda-directory "3-resources/wishlist/wishlist.org"))
 (defvar org-capture-email-file (concat org-agenda-directory "2-areas/emailing/email.org"))
 (defvar org-capture-professional-file (concat org-agenda-directory "2-areas/professional/listings.org"))
 (defvar org-capture-groceries-file (concat org-agenda-directory "2-areas/home/groceries.org"))
+
+(defun my/org-active-files (dir)
+  "Return non-archived `.org' files recursively under DIR."
+  (when (file-directory-p dir)
+    (cl-remove-if
+     (lambda (f)
+       (or (string-match-p "/archive/" f)
+           (string-match-p "_archive\\'" f)))
+     (directory-files-recursively dir "\\.org\\'"))))
+
+(setq org-agenda-files
+      (cl-remove-if-not
+       #'file-exists-p
+       (append (list org-capture-todo-file
+                     org-capture-writing-file
+                     org-reading-list-file
+                     org-study-backlog-file)
+               (my/org-active-files (concat org-agenda-directory "1-projects/"))
+               (my/org-active-files (concat org-agenda-directory "2-areas/")))))
 
 (use-package org-bullets :straight t
   :init (setq org-bullets-bullet-list '("⬢" "✤" "◉" "❄" "✧" "▶" "◆" "✿" "✸"))
@@ -156,7 +174,21 @@
                :type entry
                :template ("* %?")
                )
+              ("Blog / Post Idea"
+               :keys "b"
+               :file org-capture-writing-file
+               :headline "Blog & Garden Posts"
+               :type entry
+               :template ("* IDEA %^{Title} %^g"
+                          ":PROPERTIES:"
+                          ":CREATED: %U"
+                          ":END:"
+                          "%?")
+               )
               )))
+
+(setq org-stuck-projects
+      '("+project/-V DONE-X CXLD" ("> TODO" "# PROG") nil ""))
 
 ;TODO: Migrate to Super agenda
 (setq-default org-agenda-custom-commands
@@ -178,6 +210,17 @@
                         ((org-agenda-overriding-header "Carrer")
                          (org-agenda-files '(,(expand-file-name org-capture-professional-file)))))
                  ))
+                ("p" "Projects & Writing"
+                 ((todo "# PROG"
+                        ((org-agenda-overriding-header "In Progress (WIP)")))
+                  (tags-todo "+project-STYLE=\"habit\""
+                             ((org-agenda-overriding-header "Active Project Actions")))
+                  (todo "IDEA|OUTLINE|DRAFT|EDIT"
+                        ((org-agenda-overriding-header "Writing Pipeline")
+                         (org-agenda-files '(,(expand-file-name org-capture-writing-file)))))
+                  (todo "> TO-READ"
+                        ((org-agenda-overriding-header "Reading Queue")
+                         (org-agenda-files '(,(expand-file-name org-reading-list-file)))))))
                 ("r" "Review"
                  ((agenda ""
                           ((org-agenda-start-day "-7d")
@@ -762,6 +805,25 @@ rollup.  With a prefix argument, visit the note without creating an entry."
         org-roam-ui-follow t
         org-roam-ui-update-on-save t
         org-roam-ui-open-on-start nil))
+
+(use-package org-project-ui
+  :straight nil
+  :commands (org-project-ui-mode org-project-ui-open)
+  :hook (after-init . org-project-ui-mode)
+  :bind (("C-c n p" . org-project-ui-open)))
+
+(defun my/org-open-garden-note ()
+  "Open the `:GARDEN:' path for the current Org heading or file."
+  (interactive)
+  (let ((path (org-entry-get nil "GARDEN" t)))
+    (unless (and path (not (string-empty-p path)))
+      (user-error "No :GARDEN: property on this heading or file"))
+    (let ((expanded (expand-file-name path)))
+      (if (file-directory-p expanded)
+          (dired expanded)
+        (find-file expanded)))))
+
+(define-key org-mode-map (kbd "C-c n o") #'my/org-open-garden-note)
 
 (use-package deft :straight t
   :after org
