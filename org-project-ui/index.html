@@ -563,13 +563,17 @@
   .habit-dot.done { background: var(--green); }
   .habit-dot.today { outline: 1px solid var(--accent); }
 
-  /* Writing Kanban */
+  /* Writing & Reading Kanbans */
   .kanban {
     display: grid;
     grid-template-columns: repeat(5, minmax(210px, 1fr));
     gap: 12px;
     overflow-x: auto;
     padding-bottom: 4px;
+  }
+
+  .kanban-4 {
+    grid-template-columns: repeat(4, minmax(220px, 1fr));
   }
 
   .kanban-col {
@@ -830,17 +834,20 @@
     <div id="writingKanban" class="kanban"></div>
   </section>
 
-  <!-- Reading Queue & Inbox -->
-  <section id="secReadingInbox" class="two-col">
+  <!-- Reading Kanban & Inbox -->
+  <section id="secReadingInbox" style="display:flex;flex-direction:column;gap:16px;">
     <div class="panel">
       <div class="section-head">
         <div>
-          <h2>Reading Queue (ebib)</h2>
-          <div class="section-sub">~/Org/roam/reading_list.org — add papers via R a in ebib</div>
+          <h2>Reading Board (ebib &amp; reading_list.org)</h2>
+          <div class="section-sub">Drag cards across columns to update reading_list.org live — add papers via <code>R a</code> in <code>ebib</code> (C-c n e) or capture here</div>
         </div>
-        <span id="readingCount" class="badge"></span>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span id="readingCount" class="badge"></span>
+          <button class="btn btn-sm btn-primary" id="btnNewReading">+ Add Reading</button>
+        </div>
       </div>
-      <div id="readingList" class="task-list"></div>
+      <div id="readingKanban" class="kanban kanban-4"></div>
     </div>
 
     <div class="panel">
@@ -878,6 +885,7 @@
         <select id="capState">
           <option value="> TODO">&gt; TODO</option>
           <option value="# PROG"># PROG</option>
+          <option value="> TO-READ">&gt; TO-READ (Reading)</option>
           <option value="IDEA">IDEA (Writing)</option>
           <option value="DRAFT">DRAFT (Writing)</option>
         </select>
@@ -1037,13 +1045,19 @@
   const WS_PORT = window.__ORG_PROJECT_UI_WS_PORT__ || 35911;
   const PROJECT_TASK_LIMIT = 6;
   const ORG_STATES = ["> TODO", "# PROG", "$ WAIT", "& HOLD", "V DONE", "X CXLD"];
-  const READING_STATES = ["> TO-READ", "# PROG", "$ WAIT", "V DONE", "X CXLD"];
+  const READING_STATES = ["> TO-READ", "# PROG", "& HOLD", "$ WAIT", "V DONE", "X CXLD"];
   const WRITING_COLS = [
     { key: "IDEA", label: "Ideas" },
     { key: "OUTLINE", label: "Outline" },
     { key: "DRAFT", label: "Drafting" },
     { key: "EDIT", label: "Editing" },
     { key: "PUBLISHED", label: "Published" }
+  ];
+  const READING_COLS = [
+    { key: "> TO-READ", label: "To Read", match: ["> TO-READ", "> TODO"] },
+    { key: "# PROG", label: "Reading", match: ["# PROG"] },
+    { key: "& HOLD", label: "On Hold", match: ["& HOLD", "$ WAIT"] },
+    { key: "V DONE", label: "Finished", match: ["V DONE"] }
   ];
 
   let state = null;
@@ -1409,7 +1423,7 @@
     board.innerHTML = WRITING_COLS.map(col => {
       const colItems = items.filter(w => w.state === col.key);
       return `
-        <div class="kanban-col" data-drop-state="${col.key}">
+        <div class="kanban-col" data-board="writing" data-drop-state="${col.key}">
           <div class="kanban-head">
             <span>${col.label}</span>
             <span class="badge">${colItems.length}</span>
@@ -1423,7 +1437,7 @@
               ? `<button class="btn btn-sm" data-hugo-file="${esc(w.file)}" data-hugo-line="${w.line}" data-hugo-title="${esc(w.title)}" data-hugo-source="${esc(w.source || "")}" data-hugo-tags="${esc((w.tags || []).join(","))}">${w.sourceExists ? "📝 Open Org" : "📝 New Hugo Org"}</button>`
               : `<button class="btn btn-sm" data-draft-file="${esc(w.file)}" data-draft-line="${w.line}" data-draft-title="${esc(w.title)}" data-draft-garden="${esc(w.garden || "")}" data-draft-tags="${esc((w.tags || []).join(","))}">${w.gardenExists ? "🌿 Open MD" : "✎ Draft MD"}</button>`;
             return `
-            <div class="kanban-card" draggable="true" data-drag-file="${esc(w.file)}" data-drag-line="${w.line}" data-drag-title="${esc(w.title)}">
+            <div class="kanban-card" draggable="true" data-board="writing" data-drag-file="${esc(w.file)}" data-drag-line="${w.line}" data-drag-title="${esc(w.title)}">
               <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
                 ${targetBadge}
                 ${w.priority ? `<span class="prio-pill prio-${esc(w.priority)}">${esc(w.priority)}</span>` : ""}
@@ -1449,26 +1463,42 @@
     const prioOrder = { A: 1, B: 2, C: 3, D: 4, E: 5, "": 6 };
     const reading = (state.reading || [])
       .map((r, idx) => ({ ...r, _idx: idx }))
-      .sort((a, b) => {
-        const doneDiff = (a.stateType === "done" ? 1 : 0) - (b.stateType === "done" ? 1 : 0);
-        if (doneDiff !== 0) return doneDiff;
-        return (prioOrder[a.priority] || 6) - (prioOrder[b.priority] || 6);
-      });
+      .sort((a, b) => (prioOrder[a.priority] || 6) - (prioOrder[b.priority] || 6));
 
-    document.getElementById("readingCount").textContent = `${reading.filter(r => r.stateType !== "done").length} open`;
-    const rList = document.getElementById("readingList");
-    rList.innerHTML = reading.length ? reading.map(r => `
-      <div class="task-row state-${esc(r.stateType)}">
-        ${stateSelectHtml(r, READING_STATES)}
-        ${r.priority ? `<span class="prio-pill prio-${esc(r.priority)}">${esc(r.priority)}</span>` : ""}
-        <span class="task-title" data-jump-file="${esc(r.file)}" data-jump-line="${r.line}" data-jump-title="${esc(r.title)}">${esc(r.title)}</span>
-        <div class="task-actions">
-          ${r.citekey ? `<button class="btn btn-sm" data-read-citekey="${esc(r.citekey)}" title="Open/create literature note via citar">${r.noteExists ? "🌿 Note" : "+ Note"}</button>` : ""}
-          <button class="icon-btn" data-edit-kind="reading" data-edit-idx="${r._idx}" title="Edit item">✎</button>
-          <button class="icon-btn" data-jump-file="${esc(r.file)}" data-jump-line="${r.line}" data-jump-title="${esc(r.title)}" title="Jump in Emacs">↗</button>
+    const openReading = reading.filter(r => r.stateType !== "done" && r.stateType !== "cxld").length;
+    document.getElementById("readingCount").textContent = `${openReading} open · ${reading.length} total`;
+    const rBoard = document.getElementById("readingKanban");
+    rBoard.innerHTML = READING_COLS.map(col => {
+      const colItems = reading.filter(r => col.match.includes(r.state));
+      return `
+        <div class="kanban-col" data-board="reading" data-drop-state="${esc(col.key)}">
+          <div class="kanban-head">
+            <span>${col.label}</span>
+            <span class="badge">${colItems.length}</span>
+          </div>
+          ${colItems.length ? colItems.map(r => `
+            <div class="kanban-card" draggable="true" data-board="reading" data-drag-file="${esc(r.file)}" data-drag-line="${r.line}" data-drag-title="${esc(r.title)}">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                ${r.citekey ? `<span class="badge" style="font-family:var(--mono);font-size:10px;">@${esc(r.citekey)}</span>` : `<span class="badge" style="font-size:10px;">reading</span>`}
+                ${r.priority ? `<span class="prio-pill prio-${esc(r.priority)}">${esc(r.priority)}</span>` : ""}
+              </div>
+              <div class="kanban-card-title" data-jump-file="${esc(r.file)}" data-jump-line="${r.line}" data-jump-title="${esc(r.title)}">${esc(r.title)}</div>
+              ${r.tags && r.tags.length ? `<div class="kanban-card-tags">${r.tags.map(tg => `<span class="tag-chip">#${esc(tg)}</span>`).join("")}</div>` : ""}
+              <div class="kanban-card-foot">
+                ${r.citekey
+                  ? `<button class="btn btn-sm" data-read-citekey="${esc(r.citekey)}" title="Open/create literature note via citar">${r.noteExists ? "🌿 Lit Note" : "+ Lit Note"}</button>`
+                  : `<span></span>`}
+                <div style="display:flex;gap:2px;">
+                  <button class="icon-btn" data-edit-kind="reading" data-edit-idx="${r._idx}" title="Edit item">✎</button>
+                  <button class="icon-btn" data-clock-file="${esc(r.file)}" data-clock-line="${r.line}" data-clock-title="${esc(r.title)}" title="Clock in">▶</button>
+                  <button class="icon-btn" data-jump-file="${esc(r.file)}" data-jump-line="${r.line}" data-jump-title="${esc(r.title)}" title="Jump in Emacs">↗</button>
+                </div>
+              </div>
+            </div>
+          `).join("") : `<div class="empty">${col.key === "> TO-READ" && !reading.length ? "Press R a in ebib or + Add Reading" : "Drop here"}</div>`}
         </div>
-      </div>
-    `).join("") : `<div class="empty">No items in reading_list.org yet. Press <code>R a</code> on a paper in <code>ebib</code> (C-c n e) to add one!</div>`;
+      `;
+    }).join("");
 
     const inbox = state.inbox || [];
     document.getElementById("inboxCount").textContent = `${inbox.length} open`;
@@ -1495,6 +1525,7 @@
       opts.push({ value: `writing::hugo::${state.meta.writingFile}`, label: "Writing: Hugo Blog (Org → ox-hugo)" });
       opts.push({ value: `writing::garden::${state.meta.writingFile}`, label: "Writing: Quartz Garden (Markdown)" });
     }
+    if (state.meta?.readingFile) opts.push({ value: state.meta.readingFile, label: "Reading Board (reading_list.org)" });
     if (state.meta?.inboxFile) opts.push({ value: state.meta.inboxFile, label: "Inbox (inbox.org)" });
     const prev = sel.value;
     sel.innerHTML = opts.map(o => `<option value="${esc(o.value)}">${esc(o.label)}</option>`).join("");
@@ -1646,12 +1677,13 @@
     showToast("Captured to inbox.org");
   });
 
-  // Drag & Drop for Writing Kanban
+  // Drag & Drop for Writing & Reading Kanbans
   let dragPayload = null;
   document.addEventListener("dragstart", (e) => {
     const card = e.target.closest(".kanban-card");
     if (!card) return;
     dragPayload = {
+      board: card.dataset.board || "",
       file: card.dataset.dragFile,
       line: Number(card.dataset.dragLine),
       title: card.dataset.dragTitle
@@ -1668,7 +1700,7 @@
 
   document.addEventListener("dragover", (e) => {
     const col = e.target.closest(".kanban-col");
-    if (!col || !dragPayload) return;
+    if (!col || !dragPayload || col.dataset.board !== dragPayload.board) return;
     e.preventDefault();
     col.classList.add("drag-over");
   });
@@ -1680,11 +1712,17 @@
 
   document.addEventListener("drop", (e) => {
     const col = e.target.closest(".kanban-col");
-    if (!col || !dragPayload) return;
+    if (!col || !dragPayload || col.dataset.board !== dragPayload.board) return;
     e.preventDefault();
     col.classList.remove("drag-over");
     const nextState = col.dataset.dropState;
-    send({ type: "set-state", ...dragPayload, state: nextState });
+    send({
+      type: "set-state",
+      file: dragPayload.file,
+      line: dragPayload.line,
+      title: dragPayload.title,
+      state: nextState
+    });
     showToast(`Moved "${dragPayload.title}" → ${nextState}`);
     dragPayload = null;
   });
@@ -1711,13 +1749,19 @@
       : null;
     openCapture(targetVal, "IDEA");
   });
+  document.getElementById("btnNewReading").addEventListener("click", () => {
+    openCapture(state?.meta?.readingFile || null, "> TO-READ");
+  });
   document.getElementById("btnCancelCap").addEventListener("click", closeCapture);
   modal.addEventListener("click", (e) => { if (e.target === modal) closeCapture(); });
 
   document.getElementById("capTarget").addEventListener("change", (e) => {
-    if (e.target.value.startsWith("writing::")) {
+    const val = e.target.value;
+    if (val.startsWith("writing::")) {
       document.getElementById("capState").value = "IDEA";
-    } else if (["IDEA", "DRAFT"].includes(document.getElementById("capState").value)) {
+    } else if (state?.meta?.readingFile && val === state.meta.readingFile) {
+      document.getElementById("capState").value = "> TO-READ";
+    } else if (["IDEA", "DRAFT", "> TO-READ"].includes(document.getElementById("capState").value)) {
       document.getElementById("capState").value = "> TODO";
     }
   });
