@@ -1307,10 +1307,10 @@
         <div class="section-head">
           <div>
             <h2>Session Routine</h2>
-            <div class="section-sub">Tap a dilator below to add it, set minutes per step independently, and drag ⋮⋮ (or use ↑/↓) to reorder — saved in browser localStorage</div>
+            <div class="section-sub">Set size &amp; minutes per step independently, and drag ⋮⋮ (or use ↑/↓) to reorder — saved in browser localStorage</div>
           </div>
+          <button type="button" class="btn btn-sm btn-primary" id="btnAddRoutineStep">+ Add Step</button>
         </div>
-        <div id="dilationLibraryChips" class="dilator-chips"></div>
         <div id="dilationRoutineList" style="display:flex;flex-direction:column;gap:8px;"></div>
       </div>
 
@@ -2961,14 +2961,6 @@
   }
 
   function renderDilationRoutine() {
-    const chips = document.getElementById("dilationLibraryChips");
-    chips.innerHTML = dilatorLibrary.map(d => `
-      <button type="button" class="dilator-chip" data-add-step-size="${esc(d.id)}" title="Add ${esc(d.name)} to routine">
-        <span class="stage-dot" style="background:${esc(d.color)}"></span>
-        <span>+ ${esc(d.name)}</span>
-      </button>
-    `).join("");
-
     const steps = resolvedRoutine();
     const list = document.getElementById("dilationRoutineList");
     list.innerHTML = steps.map((s, idx) => `
@@ -3084,16 +3076,22 @@
     }
   });
 
-  // Quick-add chip from library -> routine
-  document.getElementById("dilationLibraryChips").addEventListener("click", (e) => {
-    const chip = e.target.closest("[data-add-step-size]");
-    if (!chip) return;
-    const sizeId = chip.dataset.addStepSize;
+  // Single + Add Step button (smartly picks next size in library progression)
+  document.getElementById("btnAddRoutineStep").addEventListener("click", () => {
+    const lastStep = dilatorRoutine[dilatorRoutine.length - 1];
+    const lastLibIdx = lastStep
+      ? dilatorLibrary.findIndex(d => d.id === lastStep.sizeId)
+      : -1;
+    const nextLib = dilatorLibrary[Math.min(lastLibIdx + 1, dilatorLibrary.length - 1)] || dilatorLibrary[0];
     const defaultMin = dilatorRoutine.length === 0 ? 5 : 10;
-    dilatorRoutine.push({ uid: "step-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6), sizeId, minutes: defaultMin });
+    dilatorRoutine.push({
+      uid: "step-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
+      sizeId: nextLib.id,
+      minutes: defaultMin
+    });
     saveDilatorRoutine();
     renderDilationUi(null);
-    showToast(`Added ${findDilator(sizeId).name} (${defaultMin}m)`);
+    showToast(`Added ${nextLib.name} (${defaultMin}m)`);
   });
 
   // Routine step edits, +/- stepper, up/down reorder, remove
