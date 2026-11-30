@@ -328,6 +328,12 @@
     color: var(--text-muted);
   }
 
+  #dilationStatusText.coach-line {
+    font-size: 15px;
+    line-height: 1.45;
+    color: var(--text);
+  }
+
   /* Project Grid */
   .projects-grid {
     display: grid;
@@ -1332,9 +1338,11 @@
           <h2>Dilation timer</h2>
           <div class="section-sub">Press <kbd>Space</kbd> to start or pause. The timer stops automatically between sizes.</div>
         </div>
-        <div style="display:flex;align-items:center;gap:8px;">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
           <span id="dilationTodayBadge" class="badge"></span>
+          <button class="btn btn-sm" id="btnDilationAlerts" title="Toggle completion notifications">📲 Alerts off</button>
           <button class="btn btn-sm" id="btnDilationMute">🔔 Chime on</button>
+          <button class="btn btn-sm" id="btnDilationCoach" title="Toggle motivational messages">💬 Messages on</button>
         </div>
       </div>
 
@@ -2808,6 +2816,320 @@
     { uid: "step-2", sizeId: "s2", minutes: 10 }
   ];
 
+  // org-project-ui serves a single HTML file, so phrase pools are embedded.
+  const DILATION_COACH_MESSAGES = [
+    "Keep pushing! Feel the stretch! Let's go deeper!",
+    "Breathe in slowly... and out even slower. There you go.",
+    "Relax your shoulders. Unclench your jaw. Let your face go soft.",
+    "You're doing great. This is the unglamorous, important part.",
+    "Tiny progress is still progress. You're proof.",
+    "One minute at a time. That's the whole trick.",
+    "If it helps, imagine the timer is cheering for you. It is.",
+    "You've already done the hardest part: starting.",
+    "Put on your favorite song. You're in a training montage now.",
+    "No rush. Slow is smooth, and smooth is steady.",
+    "If you feel yourself tensing up, exhale and soften.",
+    "You deserve the same patience you'd give a friend.",
+    "Look away from the screen for a second. Your eyes will thank you.",
+    "Wiggle your toes. Drop your shoulders. Better, right?",
+    "Hydrate. Stretch. Unclench. You know the drill.",
+    "Your future self is going to be so grateful.",
+    "You're basically a houseplant with more complicated needs. Water and patience.",
+    "This counts as self-care. Because it is.",
+    "The timer's got the timing. You've got the rest.",
+    "If anyone asks, you're doing very important stretches.",
+    "Narrate this like a nature documentary: 'The human, in its natural habitat, stretches...'",
+    "Showing up for yourself counts as a personality trait. A good one.",
+    "You're a champion. A very relaxed champion.",
+    "There's no perfect way to do this. Showing up is the way.",
+    "Let your body set the pace. It's the expert here.",
+    "Breathe out longer than you breathe in. Try it now.",
+    "Keep going. You're closer than you were a minute ago.",
+    "Stretch like you mean it.",
+    "If anyone texts you, tell them you're in a very important meeting.",
+    "Consider this your daily VIP spa appointment. Just with a slightly weirder dress code.",
+    "Gold star for today: you showed up and pressed start.",
+    "Just keep swimming, just keep breathing, just keep chilling.",
+    "Think of this as your very own Rocky montage, except you're lying down and way more comfortable.",
+    "Boring? Yes. Worth it? Also yes. Like flossing, but with higher stakes.",
+    "Imagine a tiny stadium crowd doing the wave every time a minute ticks by.",
+    "This is your villain origin story, except the villain is well-hydrated and very disciplined.",
+    "Remember: gravity is doing half the work. You're just supervising.",
+    "Your playlist is carrying this whole operation right now.",
+    "If procrastination were an Olympic sport, you just disqualified yourself by showing up.",
+    "Do Not Disturb is officially on. The world can wait.",
+    "You're doing amazing, sweetie. (Yes, imagine the camcorder.)",
+    "Plot twist: the real treasure was the patience you built along the way. Just kidding, it's the results.",
+    "You've survived 100% of your previous timers. The odds are heavily in your favor.",
+    "Think of this as the commercial break before the good part of the episode.",
+    "Today's vibe: unbothered, moisturized, in your lane, on the clock.",
+    "Somewhere, a motivational poster is taking notes on your dedication.",
+    "You're literally lying down and winning. Peak efficiency.",
+    "Reminder: you don't have to love every second of it. Mildly tolerating it still counts for full credit.",
+    "This is the one challenge where the winning strategy is literally to just chill out.",
+    "Your muscles are like stubborn jars. Force doesn't work—relaxing and breathing does.",
+    "Congratulations, you have successfully entered Airplane Mode.",
+    "If your brain starts listing chores, tell it you're currently booked and busy.",
+    "Fun fact: staring at the timer makes time move 400% slower. Look at literally anything else.",
+    "You're putting in the reps. Just very chill, very horizontal reps.",
+    "Keep calm and let the lube do its job.",
+    "Not all heroes wear capes. Some just set a timer and press play on a comfort show.",
+    "Is it glamorous? No. Are you a legend for doing it anyway? Absolutely.",
+    "Your dedication right now is honestly a little intimidating.",
+    "Just a little longer until you can go back to doing whatever you actually wanted to do.",
+    "Treat yourself like a fancy sourdough starter: consistent care, zero panic.",
+    "Brain: 'Are we done yet?' Timer: 'Shhh, breathe.'",
+    "Look at you, being responsible and following through. Who even are you?",
+    "This timer is legally obligated to tell you that you're crushing it.",
+    "Every minute here is an investment. Compound interest, baby.",
+    "If you need a laugh, remember you're currently taking pep talks from a countdown clock.",
+    "You've got this. Even if your face currently says 'I am so bored.'",
+    "Horizontal productivity at its absolute finest.",
+    "Status update: still iconic, still breathing, still going.",
+    "Main character energy, even if the current scene is mostly staring at the ceiling.",
+    "If a cat can spend 16 hours a day lying around with zero guilt, you can handle this timer.",
+    "Current occupation: professional clock-watcher and relaxation specialist.",
+    "No thoughts, just vibes and a steadily decreasing countdown.",
+    "You're doing great. Your future self is already writing you a five-star review.",
+    "Drop your tongue from the roof of your mouth. Weird how much tension hides there, right?",
+    "Unfurrow your brow. You're not solving a murder mystery right now.",
+    "Let your belly go completely soft on the next inhale.",
+    "Check your hands. Are you gripping anything? Let your fingers go loose.",
+    "In for four, hold for two, out for six. Let the exhale do the heavy lifting.",
+    "Relax your glutes. Seriously, check—they're probably clenching.",
+    "Let your knees fall a little heavier. Gravity's got them.",
+    "Soften the space behind your eyes.",
+    "Take a big, dramatic sigh. Science says it resets your nervous system.",
+    "Relax your calves and ankles. Let your legs be dead weight.",
+    "Think 'melt into the mattress,' not 'brace for impact.'",
+    "If you're holding your breath, this is your official permission slip to exhale.",
+    "Scan from your forehead down to your toes and turn the tension dial down a notch.",
+    "Breathe into your lower back and hips. Give everything room to soften.",
+    "Your only job right now is to breathe and let time pass.",
+    "Relax your neck. Let the pillow hold your entire head.",
+    "Exhale like you're fogging up a window—slow, warm, and steady.",
+    "Tension is sneaky. Quick check-in: jaw, shoulders, hips, toes.",
+    "Slow breaths tell your nervous system it's safe to let go.",
+    "Imagine your muscles are butter left out on the counter. Soft and cooperative.",
+    "Roll your wrists or wiggle your fingers if you're feeling fidgety.",
+    "Deep breath in... and drop your shoulders an inch on the way out.",
+    "Look around and spot five things of the same color. Instant brain distraction.",
+    "Let your hips sink heavy into the bed. No hovering.",
+    "Soft belly, slow breath, steady mind.",
+    "If it feels tight, don't fight it—breathe right into it and wait it out.",
+    "You can't force relaxation, which is annoying, so just focus on the exhale instead.",
+    "Give your eyelids a quick rest. Blink slowly.",
+    "Exhale the frustration, inhale the patience.",
+    "Your body responds better to kindness than to grit. Go gently.",
+    "Loosen your grip. Ease beats force every single time.",
+    "Imagine warm sunlight right where you need to relax.",
+    "One slow breath at a time. You don't have to solve the whole session at once.",
+    "Check your posture—are you secretly doing an ab crunch? Lie back.",
+    "Soften on the exhale. That's the real cheat code.",
+    "Recovery isn't a sprint, and honestly, who even likes sprinting?",
+    "Some days feel easy, some days feel like a chore. Both count equally.",
+    "You've come way too far to forget how strong you are.",
+    "Consistency beats intensity. Showing up tired still gets full marks.",
+    "This phase feels like forever when you're in it, and like a blink once it's behind you.",
+    "Every session is a brick in the foundation. You're building something lasting.",
+    "Be proud of yourself for doing the boring, repetitive maintenance nobody sees.",
+    "You don't need to feel motivated. You just need to let the timer run.",
+    "Hard days don't erase good days. They're just part of the graph.",
+    "You're literally taking care of the body you worked so hard to have.",
+    "Healing takes time, and you're giving it exactly what it needs.",
+    "Even a messy, reluctant session is a massive win.",
+    "Pause and appreciate how much discipline you actually have right now.",
+    "You're doing the work now so future you doesn't have to worry about it later.",
+    "Progress is rarely a straight line. Zoom out and look at how far you've come.",
+    "It's okay to be annoyed by the routine and still crush it anyway.",
+    "You've handled way harder things than a countdown clock.",
+    "Every minute you stick with it is a promise kept to yourself.",
+    "Gentle persistence is an underrated superpower. You've got it.",
+    "Your body is still learning and healing. Give it credit for how hard it's working.",
+    "Not every session has to feel like a breakthrough. Maintenance is victory.",
+    "You're almost through another chunk of time. Keep riding it out.",
+    "Remember why you started—and how much you wanted to be on this side of it.",
+    "You're doing the quiet, steady work that makes all the difference.",
+    "No guilt, no rush, no perfectionism. Just you and the clock.",
+    "If today is a 60% effort day, giving 100% of that 60% is still awesome.",
+    "Time passes whether you're stressing or relaxing. Might as well relax.",
+    "You're teaching your body to trust the process. Patience pays off.",
+    "One step closer to spacing these sessions out even more.",
+    "Your resilience isn't loud—it looks like pressing 'start' again today.",
+    "Take a second to be genuinely impressed with yourself. You're doing it.",
+    "You've got the routine down. Now just let autopilot carry you.",
+    "Don't compare today to yesterday. Just meet your body where it is right now.",
+    "You are doing something deeply kind for yourself, even when it feels tedious.",
+    "Every single time you show up, you make the next time a little easier.",
+    "You're in the middle of the montage. The triumphant music is coming.",
+    "Stay the course. You're doing better than you think you are.",
+    "Another session in the books soon. Think about what snack you're having after.",
+    "You're allowed to sigh dramatically and still finish strong.",
+    "Healing is weird and slow and totally worth it. Hang in there.",
+    "Look at that timer going down. You're outlasting it.",
+    "Almost there. Keep breathing, keep softening, keep winning."
+  ];
+
+  const DILATION_TRANSITION_PHRASES = [
+    "Nice work on {done}! Breathe, reset, and say hello to {next} when you're ready.",
+    "{done} is done. Shake it out. {next} is waiting.",
+    "Upgrade unlocked: {next}. Take a breath, then press start.",
+    "That's {done} handled. Little victory wiggle, then on to {next}.",
+    "{done} complete. One step closer. Next up is {next}.",
+    "Breathe. Reset. {next} can wait until you're ready.",
+    "Achievement unlocked: {done} survived. {next} awaits.",
+    "Nice. {done} down. Stretch, sip some water, then {next}.",
+    "Level up! You've reached {next}. No rush, start when you're ready.",
+    "Bye for now, {done}. Hello, {next}.",
+    "{done} has officially left the building. Enter {next}.",
+    "Thank you, {done}. Next! (Literally, it's {next}.)",
+    "Smooth work with {done}. Take a deep breath before inviting {next} to the party.",
+    "One down! Give {done} a little mental high five and grab {next}.",
+    "{done} is checked off the list. {next} is on deck.",
+    "Pause, drop your shoulders, and switch to {next} at your own pace.",
+    "Look at you breezing past {done}. Ready to meet {next}?",
+    "{done} did its job. Now it's {next}'s turn to shine.",
+    "Quick intermission between {done} and {next}. Hydrate and reset.",
+    "That's a wrap on {done}. Whenever you're ready, {next} is up.",
+    "You just crushed {done}. Take a second to enjoy that before {next}.",
+    "Goodbye {done}, you were great. Now let's see what {next} has got.",
+    "Unclench your jaw, take a slow exhale, and say hi to {next}.",
+    "{done} is in the rearview mirror. {next} is straight ahead.",
+    "Moving on up! From {done} to {next}, one steady breath at a time.",
+    "Consider {done} officially conquered. Ready for round next with {next}?",
+    "Great job with {done}. Refresh the lube, breathe deep, and bring in {next}.",
+    "{done} warmed things up nicely. Time to hand the baton to {next}.",
+    "Take a quick breather. {next} isn't going anywhere.",
+    "You handled {done} like a pro. {next} is going to be a piece of cake.",
+    "Plot twist: you're already done with {done}! Now starring: {next}.",
+    "Big exhale. Let {done} go, and welcome {next} when your body says go.",
+    "Another milestone: {done} is behind you. Next chapter: {next}.",
+    "Shake out your legs, adjust your pillows, and grab {next}.",
+    "{done} took the opening shift. {next} is clocking in now.",
+    "No speed records needed here. Take your time switching from {done} to {next}.",
+    "Gold star for finishing {done}! Ready to tag in {next}?",
+    "Deep breath in, slow breath out. Whenever you're comfortable, it's {next} time.",
+    "You showed up for {done}, and now you're ready for {next}. Look at that momentum.",
+    "Act One ({done}) is over. Grab some water before Act Two ({next}).",
+    "That was solid work on {done}. Give yourself a moment, then ease into {next}.",
+    "{done} is done and dusted. {next} is patiently waiting its turn.",
+    "You made it through {done}! Soften your belly, relax, and bring on {next}.",
+    "Switching gears from {done} to {next}. Slow and steady wins this every time.",
+    "Quick check: water nearby? Playlist good? Awesome, let's meet {next}.",
+    "Bravo on {done}! Now take a quiet moment before starting {next}.",
+    "{done} has been retired for the day. Calling {next} to the stage.",
+    "You're doing the thing! {done} is complete, and {next} is ready when you are.",
+    "Take all the time you need for the swap. {next} can wait.",
+    "Look how smoothly you got through {done}. Keep that same gentle energy for {next}.",
+    "Passing the torch from {done} to {next}. Breathe through the switch.",
+    "One more step closer to the finish line. Goodbye {done}, hello {next}.",
+    "{done} was the warm-up act. Now here comes {next}.",
+    "Pause and appreciate that you just finished {done}. Then, whenever you're set, {next}.",
+    "Wiggle your toes, reset your breath, and let's get comfortable with {next}.",
+    "You're making real progress. {done} is done, and {next} is up next.",
+    "Time for a quick pit stop! Swap {done} for {next} and press start when ready.",
+    "{done} is officially in the books. Let's take {next} nice and easy.",
+    "Gentle reminder: there is zero rush between {done} and {next}.",
+    "Nicely done with {done}. Take a big sigh, soften up, and say hello to {next}.",
+    "From {done} to {next}. You've got a great rhythm going.",
+    "Give yourself credit for finishing {done}. Now let's ease into {next}.",
+    "Half the battle is just keeping the momentum. {done} down, {next} to go.",
+    "Check in with your shoulders. Drop them a bit, breathe, and grab {next}.",
+    "Another win on the board: {done} is finished. {next} is ready when you are.",
+    "Take a tiny break to stretch or sip water. {next} will be right here.",
+    "You're handling this like a champ. Bye {done}, let's do {next}.",
+    "Smooth sailing through {done}. Keep breathing slow as you move to {next}.",
+    "And just like that, {done} is over. Whenever you're ready, press start for {next}.",
+    "Fresh breath, fresh start. Let's ease into {next} together.",
+    "{done} is crossed off. You're doing amazing, now let's say hi to {next}.",
+    "Take a second to get cozy again before starting {next}. Comfort first.",
+    "Well played on {done}. Now let's give {next} the same patience.",
+    "One size down, one step closer to being completely done. Hello, {next}.",
+    "You're cruising right along. {done} is wrapped up, and {next} is waiting."
+  ];
+
+  const DILATION_FINISH_PHRASES = [
+    "Session complete! You did it. Go be proud of yourself.",
+    "All done. Nice work. Time to relax.",
+    "That's a wrap. You showed up and finished. Huge win.",
+    "Final size done! Treat yourself to something nice.",
+    "Session finished. Your future self says thank you.",
+    "Done! Give yourself a round of applause, or at least a satisfied sigh.",
+    "Boom! Session over. You can officially go back to your regularly scheduled life.",
+    "And... scene! Oscar-worthy performance today.",
+    "You survived another session. Time for a snack, a nap, or both.",
+    "All finished! Go drink some water and bask in the glory of being done.",
+    "Checked off the list! You don't have to think about this again until next time.",
+    "Standing ovation! You showed up, stuck with it, and crossed the finish line.",
+    "Freedom! Enjoy the rest of your day, you earned it.",
+    "Mission accomplished. Put the timer away and go do something fun.",
+    "Look at you, being consistent and taking care of yourself. Seriously impressive.",
+    "Session complete! That's another brick in the foundation.",
+    "You did the hard part, the boring part, and the whole part. All done!",
+    "Officially off the clock! Go celebrate with something cozy.",
+    "Another one in the books! You're making this look easy (even if it wasn't).",
+    "Done and dusted. Give yourself a little mental gold medal.",
+    "The timer has spoken: you are free to go!",
+    "Big exhale. You finished the whole session, and you should feel really good about that.",
+    "Cue the victory music! You made it all the way through.",
+    "That wasn't nothing, and you crushed it anyway. Well done.",
+    "All clear! Wash up, get comfy, and enjoy your well-deserved break.",
+    "You kept your promise to yourself today. That's huge.",
+    "Session wrapped! Future you is sending a massive thank-you note right now.",
+    "Take a bow! Another session completely conquered.",
+    "Done! Now go reward yourself with your favorite treat or show.",
+    "Every single session adds up, and today's is officially in the bank.",
+    "You outlasted the clock! Certified champion behavior.",
+    "Finished! Even if today felt like a chore, you still got it done.",
+    "That's a full session complete. Drop your shoulders and enjoy the relief.",
+    "Victory! You showed up, stayed patient, and saw it through to the end.",
+    "All done for now! Go live your life, superstar.",
+    "And just like that, it's over. You did great.",
+    "Gold star, trophy, confetti, the whole deal. You finished!",
+    "Session complete! One step closer to spacing these out even more.",
+    "You just knocked out another round of self-care. Proud of you.",
+    "Time's up, and you nailed it. Go stretch your legs and relax.",
+    "Done! Not a single second wasted, and now you're completely free.",
+    "Look at that follow-through. Seriously, you're doing amazing.",
+    "Session finished! Now go do literally anything else.",
+    "You stayed with it until the very last second. Huge respect.",
+    "Wrapped up and ready to roll. Have an awesome rest of your day!",
+    "Another day, another win. You're really getting the hang of this.",
+    "All finished! Take a second to appreciate how strong and steady you are.",
+    "That's a wrap! Close the app and go enjoy yourself.",
+    "You did it! No more watching the countdown for now.",
+    "Session complete. Gentle, steady, and totally unstoppable.",
+    "Phew, all done! You earned maximum relaxation privileges.",
+    "Finished strong! Go hydrate and treat yourself like royalty.",
+    "Another session behind you. Look how far you've come.",
+    "Complete! If there were a leaderboard for showing up, you'd be at the top.",
+    "You made it! Take a deep breath and enjoy that 'finally done' feeling.",
+    "Session over! Your dedication is honestly inspiring.",
+    "All done! Go pet a cat, grab a coffee, or just stare happily at the ceiling.",
+    "Checkmark earned! You handled today like a total pro.",
+    "Finished! Every minute counted, and you saw every single one through.",
+    "That's it! You're done! Go soak up the rest of your day.",
+    "Another successful session in the bag. Way to stick with it.",
+    "Done and done! You're doing such a good job taking care of yourself.",
+    "The finish line is crossed! Now go do something that makes you smile.",
+    "Session complete! Give yourself a huge pat on the back.",
+    "All wrapped up. Patience paid off again today.",
+    "You showed up, breathed through it, and finished. What a legend.",
+    "Zero seconds left! Time to celebrate your consistency.",
+    "Session done! You can officially retire from clock-watching for now.",
+    "Complete! One more win to add to your recovery story.",
+    "You did everything you needed to do today. Rest easy.",
+    "All finished! Go enjoy the sweet, sweet taste of being done.",
+    "Another milestone quietly crushed. Great job today.",
+    "Done! You're stronger and more resilient than you give yourself credit for.",
+    "Session complete! Take that proud feeling with you for the rest of the day.",
+    "And that's the end! Great work, now go unwind."
+  ];
+  const DILATION_COACH_KEY = "org-project-ui-dilation-coach";
+  const DILATION_ALERTS_KEY = "org-project-ui-dilation-alerts";
+  const DILATION_COACH_MIN_DELAY_MS = 30000;
+  const DILATION_COACH_MAX_DELAY_MS = 45000;
+
   let dilatorLibrary = (() => {
     try {
       const saved = JSON.parse(localStorage.getItem(DILATOR_LIB_KEY) || "null");
@@ -2825,6 +3147,14 @@
   })();
 
   let dilationMuted = localStorage.getItem("org-project-ui-dilation-muted") === "1";
+  let dilationCoachOn = localStorage.getItem(DILATION_COACH_KEY) !== "0";
+  let dilationAlertsOn = getStoredDilationAlerts() && typeof Notification !== "undefined" && Notification.permission === "granted";
+  let dilationCoachMessages = DILATION_COACH_MESSAGES;
+  let dilationCoachNextAt = 0;
+  let dilationCoachQueue = [];
+  let dilationLastMessage = "";
+  let dilationLastTransition = "";
+  let dilationLastFinish = "";
   let dilationIdx = 0;
   let dilationCompleted = new Set(); // step uids completed in current session
   let dilationRunning = false;
@@ -2926,6 +3256,70 @@
     } catch (_) {}
   }
 
+  function dilationCoachDelay() {
+    return DILATION_COACH_MIN_DELAY_MS + Math.random() * (DILATION_COACH_MAX_DELAY_MS - DILATION_COACH_MIN_DELAY_MS);
+  }
+
+  function nextDilationCoachMessage() {
+    if (!dilationCoachQueue.length) {
+      dilationCoachQueue = dilationCoachMessages.slice();
+      for (let i = dilationCoachQueue.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [dilationCoachQueue[i], dilationCoachQueue[j]] = [dilationCoachQueue[j], dilationCoachQueue[i]];
+      }
+      if (dilationCoachQueue.length > 1 && dilationCoachQueue[dilationCoachQueue.length - 1] === dilationLastMessage) {
+        [dilationCoachQueue[0], dilationCoachQueue[dilationCoachQueue.length - 1]] = [dilationCoachQueue[dilationCoachQueue.length - 1], dilationCoachQueue[0]];
+      }
+    }
+    dilationLastMessage = dilationCoachQueue.pop();
+    return dilationLastMessage;
+  }
+
+  function pickDilationPhrase(list, last) {
+    const choices = list.length > 1 ? list.filter(p => p !== last) : list;
+    return choices[Math.floor(Math.random() * choices.length)];
+  }
+
+  function dilationTransitionPhrase(done, next) {
+    const line = pickDilationPhrase(DILATION_TRANSITION_PHRASES, dilationLastTransition);
+    dilationLastTransition = line;
+    return line.replace(/\{done\}/g, done).replace(/\{next\}/g, next);
+  }
+
+  function dilationFinishPhrase() {
+    const line = pickDilationPhrase(DILATION_FINISH_PHRASES, dilationLastFinish);
+    dilationLastFinish = line;
+    return line;
+  }
+
+  function showDilationCoachLine(text) {
+    if (!dilationCoachOn) return;
+    const msg = text || nextDilationCoachMessage();
+    const status = document.getElementById("dilationStatusText");
+    if (!status) return;
+    status.textContent = "💬 " + msg;
+    status.classList.add("coach-line");
+  }
+
+  function dilationAlertsSupported() {
+    return typeof Notification !== "undefined";
+  }
+
+  function getStoredDilationAlerts() {
+    try { return localStorage.getItem(DILATION_ALERTS_KEY) === "1"; } catch (_) { return false; }
+  }
+
+  function dilationAlertsActive() {
+    return dilationAlertsOn && dilationAlertsSupported() && Notification.permission === "granted";
+  }
+
+  function notifyDilationCompletion(title, body) {
+    if (!dilationAlertsActive()) return;
+    try {
+      new Notification(title, { body: body, tag: "dilation-timer" });
+    } catch (_) {}
+  }
+
   function formatMmSs(sec) {
     const s = Math.max(0, Math.ceil(sec));
     const m = String(Math.floor(s / 60)).padStart(2, "0");
@@ -2942,6 +3336,7 @@
     dilationEndMs = 0;
     clearInterval(dilationRaf);
     releaseWakeLock();
+    dilationCoachNextAt = 0;
     dilationTotalStageSec = Math.max(1, Math.round((Number(cur.minutes) || 5) * 60));
     dilationRemainingSec = dilationTotalStageSec;
     saveDilationSession();
@@ -2975,6 +3370,10 @@
     acquireWakeLock();
     saveDilationSession();
     renderDilationUi("Running.");
+    if (dilationCoachOn) {
+      showDilationCoachLine();
+      dilationCoachNextAt = Date.now() + dilationCoachDelay();
+    }
   }
 
   function toggleDilation() {
@@ -2990,20 +3389,26 @@
     dilationEndMs = 0;
     clearInterval(dilationRaf);
     releaseWakeLock();
+    dilationCoachNextAt = 0;
     if (dilationIdx + 1 < steps.length) {
       if (!silent) playGentleChime(false);
       const nextIdx = dilationIdx + 1;
       const next = steps[nextIdx];
       loadDilationStage(nextIdx, true);
-      renderDilationUi(`${cur.name} done. Next: ${next.name} (${next.minutes}m). Press Space when ready.`);
-      if (!silent) showToast(`${cur.name} done. Next: ${next.name}`);
+      if (dilationCoachOn) {
+        showDilationCoachLine(`${dilationTransitionPhrase(cur.name, next.name)} Press Space when you're ready.`);
+      } else {
+        renderDilationUi(`${cur.name} done. Next: ${next.name} (${next.minutes}m). Press Space when ready.`);
+      }
+      notifyDilationCompletion(`${cur.name} complete`, `Next: ${next.name} (${next.minutes}m). Press start when you're ready.`);
     } else {
       if (!silent) playGentleChime(true);
       dilationRemainingSec = 0;
       dilationSessionDone = true;
       saveDilationSession();
       renderDilationUi("Session finished.");
-      if (!silent) showToast("Session finished");
+      if (dilationCoachOn) showDilationCoachLine(dilationFinishPhrase());
+      notifyDilationCompletion("Session complete", "Nice work — you can relax now.");
     }
   }
 
@@ -3066,6 +3471,10 @@
       completeCurrentDilationStage();
     } else {
       renderDilationClockOnly();
+      if (dilationCoachOn && dilationCoachNextAt && Date.now() >= dilationCoachNextAt) {
+        showDilationCoachLine();
+        dilationCoachNextAt = Date.now() + dilationCoachDelay();
+      }
     }
   }
 
@@ -3103,9 +3512,13 @@
     document.getElementById("btnDilationToggle").textContent = dilationRunning
       ? "⏸ Pause"
       : (dilationSessionDone ? "▶ Start again" : "▶ Start");
+    document.getElementById("btnDilationAlerts").textContent = dilationAlertsActive() ? "📲 Alerts on" : "📲 Alerts off";
     document.getElementById("btnDilationMute").textContent = dilationMuted ? "🔇 Muted" : "🔔 Chime on";
+    document.getElementById("btnDilationCoach").textContent = dilationCoachOn ? "💬 Messages on" : "🔕 Messages off";
     if (statusMsg !== null) {
-      document.getElementById("dilationStatusText").textContent = statusMsg;
+      const status = document.getElementById("dilationStatusText");
+      status.classList.remove("coach-line");
+      status.textContent = statusMsg;
     }
     renderDilationClockOnly();
     renderDilationRoutine();
@@ -3218,9 +3631,53 @@
     dilationCompleted.clear();
     loadDilationStage(0);
   });
+  document.getElementById("btnDilationAlerts").addEventListener("click", async () => {
+    if (dilationAlertsActive()) {
+      dilationAlertsOn = false;
+      try { localStorage.setItem(DILATION_ALERTS_KEY, "0"); } catch (_) {}
+      showToast("Completion alerts off");
+      renderDilationUi(null);
+      return;
+    }
+    if (!dilationAlertsSupported()) {
+      showToast("Notifications aren't supported in this browser");
+      return;
+    }
+    let permission = Notification.permission;
+    if (permission === "default") {
+      try { permission = await Notification.requestPermission(); } catch (_) {}
+    }
+    if (permission !== "granted") {
+      dilationAlertsOn = false;
+      try { localStorage.setItem(DILATION_ALERTS_KEY, "0"); } catch (_) {}
+      showToast("Notifications are blocked by the browser");
+      renderDilationUi(null);
+      return;
+    }
+    dilationAlertsOn = true;
+    try { localStorage.setItem(DILATION_ALERTS_KEY, "1"); } catch (_) {}
+    showToast("Completion alerts on");
+    renderDilationUi(null);
+  });
   document.getElementById("btnDilationMute").addEventListener("click", () => {
     dilationMuted = !dilationMuted;
     localStorage.setItem("org-project-ui-dilation-muted", dilationMuted ? "1" : "0");
+    renderDilationUi(null);
+  });
+  document.getElementById("btnDilationCoach").addEventListener("click", () => {
+    dilationCoachOn = !dilationCoachOn;
+    try { localStorage.setItem(DILATION_COACH_KEY, dilationCoachOn ? "1" : "0"); } catch (_) {}
+    if (!dilationCoachOn) {
+      dilationCoachNextAt = 0;
+      if (dilationRunning) {
+        const status = document.getElementById("dilationStatusText");
+        status.classList.remove("coach-line");
+        status.textContent = "Running.";
+      }
+    } else if (dilationRunning) {
+      showDilationCoachLine();
+      dilationCoachNextAt = Date.now() + dilationCoachDelay();
+    }
     renderDilationUi(null);
   });
   document.getElementById("btnOpenSrsOrg").addEventListener("click", () => {
