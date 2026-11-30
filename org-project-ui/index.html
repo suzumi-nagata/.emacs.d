@@ -1326,7 +1326,7 @@
         </div>
         <div style="display:flex;align-items:center;gap:8px;">
           <span id="dilationTodayBadge" class="badge"></span>
-          <button class="btn btn-sm" id="btnDilationMute">Chime: on</button>
+          <button class="btn btn-sm" id="btnDilationMute">🔔 Chime on</button>
         </div>
       </div>
 
@@ -1349,11 +1349,11 @@
         <div id="dilationStatusText" class="section-sub">Ready. Press Space or tap the timer to start.</div>
 
         <div class="dilation-controls">
-          <button class="btn btn-lg btn-primary" id="btnDilationToggle">Start</button>
+          <button class="btn btn-lg btn-primary" id="btnDilationToggle">▶ Start</button>
           <button class="btn btn-lg" id="btnDilationPlus1" title="Add 1 minute to current size">+1 min</button>
-          <button class="btn btn-lg" id="btnDilationNext" title="Advance to next size (N)">Next size</button>
-          <button class="btn btn-lg" id="btnDilationResetStage" title="Reset current size (R)">Reset size</button>
-          <button class="btn btn-lg" id="btnDilationResetAll" title="Reset entire session">Reset session</button>
+          <button class="btn btn-lg" id="btnDilationNext" title="Advance to next size (N)">Next size →</button>
+          <button class="btn btn-lg" id="btnDilationResetStage" title="Reset current size (R)">↺ Reset size</button>
+          <button class="btn btn-lg" id="btnDilationResetAll" title="Reset entire session">↺ Reset session</button>
         </div>
 
         <div class="kbd-hint">
@@ -1395,11 +1395,11 @@
             <h2>Session log</h2>
             <div class="section-sub">Saves completed steps and notes under <code>* Dilation Log</code> in <code>srs-diary.org</code>.</div>
           </div>
-          <button class="btn btn-sm btn-ghost" id="btnOpenSrsOrg">Open srs-diary.org</button>
+          <button class="btn btn-sm btn-ghost" id="btnOpenSrsOrg">↗ Open srs-diary.org</button>
         </div>
         <form id="dilationLogForm" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
           <input id="dilationNoteInput" type="text" placeholder="Optional note (depth, comfort, bleeding)" style="flex:1;min-width:220px;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:10px;outline:none;" />
-          <button type="submit" class="btn btn-primary" style="min-height:40px;">Save to Org</button>
+          <button type="submit" class="btn btn-primary" style="min-height:40px;">✓ Save to Org</button>
         </form>
         <div id="dilationLogList" class="task-list"></div>
       </div>
@@ -3008,9 +3008,9 @@
     document.getElementById("dilationTotalBadge").textContent = `Total ${totalSessionMin}m`;
     document.getElementById("dilationHero").classList.toggle("running", dilationRunning);
     document.getElementById("btnDilationToggle").textContent = dilationRunning
-      ? "Pause"
-      : (dilationSessionDone ? "Start again" : "Start");
-    document.getElementById("btnDilationMute").textContent = dilationMuted ? "Chime: off" : "Chime: on";
+      ? "⏸ Pause"
+      : (dilationSessionDone ? "▶ Start again" : "▶ Start");
+    document.getElementById("btnDilationMute").textContent = dilationMuted ? "🔇 Muted" : "🔔 Chime on";
     if (statusMsg !== null) {
       document.getElementById("dilationStatusText").textContent = statusMsg;
     }
