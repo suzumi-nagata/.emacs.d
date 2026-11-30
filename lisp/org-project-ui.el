@@ -853,6 +853,79 @@ Files tagged with `project' in `#+FILETAGS:' are surfaced as active projects."
         (org-project-ui--set-or-delete-prop "SOURCE" source))
       (save-buffer))))
 
+(defun org-project-ui--kebab-slug (title)
+  "Convert TITLE to a lowercase hyphenated directory/file slug."
+  (let ((s (downcase (string-trim title))))
+    (setq s (replace-regexp-in-string "[^a-z0-9]+" "-" s))
+    (setq s (replace-regexp-in-string "\\`-\\|-\\'" "" s))
+    (if (string-empty-p s) "project" s)))
+
+(defun org-project-ui--action-create-project (msg)
+  "Create a new per-project Org file in `org-project-ui-projects-directory'.
+Supports optional habit and bulk numbered task generation (with optional
+sub-parts per item, e.g. 15 days x 2 parts for Advent of Code)."
+  (let* ((title (string-trim (or (alist-get 'title msg) "")))
+         (slug (org-project-ui--kebab-slug title))
+         (category (let ((c (string-trim (or (alist-get 'category msg) ""))))
+                     (if (string-empty-p c) (capitalize slug) c)))
+         (color (let ((c (string-trim (or (alist-get 'color msg) ""))))
+                  (if (string-empty-p c) (car org-project-ui-default-colors) c)))
+         (garden (string-trim (or (alist-get 'garden msg) "")))
+         (objective (string-trim (or (alist-get 'objective msg) "")))
+         (habit (string-trim (or (alist-get 'habit msg) "")))
+         (raw-tags (alist-get 'tags msg))
+         (clean-tags
+          (delete-dups
+           (cons "project"
+                 (delq nil
+                       (mapcar (lambda (tg)
+                                 (let ((s (replace-regexp-in-string
+                                           "[^[:alnum:]_@#%]" ""
+                                           (downcase (string-trim tg)))))
+                                   (unless (string-empty-p s) s)))
+                               raw-tags)))))
+         (bulk-prefix (string-trim (or (alist-get 'bulkPrefix msg) "")))
+         (bulk-count (max 0 (min 100 (or (alist-get 'bulkCount msg) 0))))
+         (bulk-parts (max 1 (min 5 (or (alist-get 'bulkParts msg) 1))))
+         (dir (expand-file-name slug org-project-ui-projects-directory))
+         (file (expand-file-name (concat slug ".org") dir))
+         (total-tasks (* bulk-count bulk-parts)))
+    (when (string-empty-p title)
+      (user-error "Project title cannot be empty"))
+    (when (file-exists-p file)
+      (user-error "Project already exists: %s" file))
+    (make-directory dir t)
+    (with-current-buffer (find-file-noselect file)
+      (erase-buffer)
+      (insert "#+TITLE: " title "\n"
+              "#+CATEGORY: " category "\n"
+              "#+FILETAGS: :" (mapconcat #'identity clean-tags ":") ":\n")
+      (unless (string-empty-p garden)
+        (insert "#+PROPERTY: GARDEN " garden "\n"))
+      (insert "#+PROPERTY: COLOR " color "\n\n")
+      (when (not (string-empty-p objective))
+        (insert "* Objective\n- " objective "\n\n"))
+      (when (not (string-empty-p habit))
+        (insert "* Habits\n"
+                "** > TODO " habit "\n"
+                "   SCHEDULED: <" (format-time-string "%Y-%m-%d %a") " .+1d>\n"
+                "   :PROPERTIES:\n"
+                "   :STYLE:    habit\n"
+                "   :END:\n\n"))
+      (insert (format "* Tasks [0/%d]\n" total-tasks))
+      (when (> bulk-count 0)
+        (let ((prefix (if (string-empty-p bulk-prefix) "Task" bulk-prefix)))
+          (dotimes (i bulk-count)
+            (let ((n (1+ i)))
+              (if (= bulk-parts 1)
+                  (insert (format "** > TODO %s %02d\n" prefix n))
+                (dotimes (p bulk-parts)
+                  (insert (format "** > TODO %s %02d — Part %d\n"
+                                  prefix n (1+ p)))))))))
+      (save-buffer))
+    (when (boundp 'org-agenda-files)
+      (add-to-list 'org-agenda-files file))))
+
 (defun org-project-ui--handle-message (ws frame)
   "Handle incoming JSON WebSocket FRAME from WS."
   (let ((text (websocket-frame-text frame)))
@@ -894,6 +967,9 @@ Files tagged with `project' in `#+FILETAGS:' are surfaced as active projects."
              (org-project-ui-broadcast))
             ("edit-task"
              (org-project-ui--action-edit-task msg)
+             (org-project-ui-broadcast))
+            ("create-project"
+             (org-project-ui--action-create-project msg)
              (org-project-ui-broadcast))
             (_
              (websocket-send-text

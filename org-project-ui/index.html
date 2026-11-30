@@ -805,6 +805,7 @@
       </div>
       <div style="display:flex;gap:6px;">
         <button class="btn btn-sm" id="btnToggleDone">Show Done</button>
+        <button class="btn btn-sm btn-primary" id="btnNewProject">+ New Project</button>
       </div>
     </div>
     <div id="projectsGrid" class="projects-grid"></div>
@@ -962,11 +963,79 @@
   </form>
 </div>
 
+<!-- New Project Modal -->
+<div id="newProjectModal" class="modal-backdrop">
+  <form id="newProjectForm" class="modal" style="max-width:520px;">
+    <h3>New Project</h3>
+    <div style="display:grid;grid-template-columns:1.6fr 1fr;gap:10px;">
+      <div class="field">
+        <label for="npTitle">Project Title</label>
+        <input id="npTitle" type="text" required placeholder="e.g. Advent of Code 2026" />
+      </div>
+      <div class="field">
+        <label for="npCategory">Short Category</label>
+        <input id="npCategory" type="text" placeholder="e.g. AoC26" />
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 90px;gap:10px;">
+      <div class="field">
+        <label for="npTags">Tags (comma-separated, :project: auto-added)</label>
+        <input id="npTags" type="text" placeholder="e.g. aoc, algorithms" />
+      </div>
+      <div class="field">
+        <label for="npColor">Color</label>
+        <input id="npColor" type="color" value="#22c55e" style="height:36px;padding:2px;cursor:pointer;" />
+      </div>
+    </div>
+    <div class="field">
+      <label for="npObjective">Objective (optional)</label>
+      <input id="npObjective" type="text" placeholder="What does success look like?" />
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+      <div class="field">
+        <label for="npHabit">Daily Habit (optional)</label>
+        <input id="npHabit" type="text" placeholder="e.g. Daily AoC puzzle" />
+      </div>
+      <div class="field">
+        <label for="npGarden">Quartz Folder (optional)</label>
+        <input id="npGarden" type="text" placeholder="~/garden/content/..." />
+      </div>
+    </div>
+    <div style="border-top:1px solid var(--border);padding-top:10px;display:flex;flex-direction:column;gap:8px;">
+      <div style="font-size:12px;font-weight:700;color:var(--text-muted);">Bulk Generate Numbered Tasks (optional)</div>
+      <div style="display:grid;grid-template-columns:1.2fr 0.8fr 1fr;gap:10px;">
+        <div class="field">
+          <label for="npBulkPrefix">Prefix</label>
+          <input id="npBulkPrefix" type="text" value="Day" placeholder="Day / Chapter" />
+        </div>
+        <div class="field">
+          <label for="npBulkCount">Count</label>
+          <input id="npBulkCount" type="number" min="0" max="100" value="0" />
+        </div>
+        <div class="field">
+          <label for="npBulkParts">Parts per item</label>
+          <select id="npBulkParts">
+            <option value="1">1 (single task)</option>
+            <option value="2">2 (Part 1 &amp; Part 2)</option>
+            <option value="3">3 parts</option>
+          </select>
+        </div>
+      </div>
+      <div id="npBulkPreview" class="section-sub">Leave count at 0 to start with an empty task list (or e.g. Day × 15 × 2 parts for AoC).</div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn" id="btnCancelNewProj">Cancel</button>
+      <button type="submit" class="btn btn-primary">Create Project</button>
+    </div>
+  </form>
+</div>
+
 <div id="toast" class="toast"></div>
 
 <script>
 (() => {
   const WS_PORT = window.__ORG_PROJECT_UI_WS_PORT__ || 35911;
+  const PROJECT_TASK_LIMIT = 6;
   const ORG_STATES = ["> TODO", "# PROG", "$ WAIT", "& HOLD", "V DONE", "X CXLD"];
   const READING_STATES = ["> TO-READ", "# PROG", "$ WAIT", "V DONE", "X CXLD"];
   const WRITING_COLS = [
@@ -983,6 +1052,7 @@
   let showDone = false;
   let showAllHabits = false;
   let writingFilter = "all";
+  const expandedProjects = new Set();
   let clockInterval = null;
   let toastTimer = null;
 
@@ -1257,6 +1327,9 @@
       const visibleTasks = (p.tasks || [])
         .map((t, tIdx) => ({ ...t, _idx: tIdx }))
         .filter(t => showDone || (t.stateType !== "done" && t.stateType !== "cxld"));
+      const isExpanded = expandedProjects.has(p.id);
+      const hiddenCount = Math.max(0, visibleTasks.length - PROJECT_TASK_LIMIT);
+      const shownTasks = isExpanded ? visibleTasks : visibleTasks.slice(0, PROJECT_TASK_LIMIT);
       return `
         <article class="project-card">
           <div class="project-accent" style="background:${esc(p.color)}"></div>
@@ -1285,7 +1358,7 @@
             ` : ""}
 
             <div class="task-list">
-              ${visibleTasks.length ? visibleTasks.map(t => `
+              ${shownTasks.length ? shownTasks.map(t => `
                 <div class="task-row state-${esc(t.stateType)}">
                   ${stateSelectHtml(t, ORG_STATES)}
                   ${t.priority ? `<span class="prio-pill prio-${esc(t.priority)}">${esc(t.priority)}</span>` : ""}
@@ -1300,6 +1373,12 @@
                 </div>
               `).join("") : `<div class="empty">All tasks complete (click "Show Done" to review).</div>`}
             </div>
+
+            ${visibleTasks.length > PROJECT_TASK_LIMIT ? `
+              <button type="button" class="btn btn-sm btn-ghost" data-toggle-proj="${esc(p.id)}" style="justify-content:center;width:100%;">
+                ${isExpanded ? `▲ Show fewer` : `▼ Show all ${visibleTasks.length} tasks (+${hiddenCount} more)`}
+              </button>
+            ` : ""}
 
             <form class="inline-add" data-add-file="${esc(p.file)}">
               <input type="text" placeholder="Add task to ${esc(p.category)}…" />
@@ -1751,10 +1830,81 @@
     showToast(`Saved: ${title}`);
   });
 
+  // Expand/collapse long project task lists
+  document.addEventListener("click", (e) => {
+    const toggleProj = e.target.closest("[data-toggle-proj]");
+    if (!toggleProj) return;
+    const id = toggleProj.dataset.toggleProj;
+    if (expandedProjects.has(id)) expandedProjects.delete(id);
+    else expandedProjects.add(id);
+    renderProjects();
+  });
+
+  // New Project Modal
+  const newProjModal = document.getElementById("newProjectModal");
+  function updateBulkPreview() {
+    const prefix = document.getElementById("npBulkPrefix").value.trim() || "Task";
+    const count = Math.max(0, Math.min(100, Number(document.getElementById("npBulkCount").value) || 0));
+    const parts = Math.max(1, Math.min(5, Number(document.getElementById("npBulkParts").value) || 1));
+    const el = document.getElementById("npBulkPreview");
+    if (count === 0) {
+      el.textContent = "Leave count at 0 to start with an empty task list (or e.g. Day × 15 × 2 parts for AoC).";
+      return;
+    }
+    const total = count * parts;
+    const lastNum = String(count).padStart(2, "0");
+    const first = parts === 1 ? `${prefix} 01` : `${prefix} 01 — Part 1`;
+    const last = parts === 1 ? `${prefix} ${lastNum}` : `${prefix} ${lastNum} — Part ${parts}`;
+    el.textContent = `Will generate ${total} tasks: "${first}" … "${last}"`;
+  }
+
+  function openNewProjectModal() {
+    updateBulkPreview();
+    newProjModal.classList.add("open");
+    document.getElementById("npTitle").focus();
+  }
+
+  function closeNewProjectModal() {
+    newProjModal.classList.remove("open");
+    document.getElementById("newProjectForm").reset();
+  }
+
+  document.getElementById("btnNewProject").addEventListener("click", openNewProjectModal);
+  document.getElementById("btnCancelNewProj").addEventListener("click", closeNewProjectModal);
+  newProjModal.addEventListener("click", (e) => { if (e.target === newProjModal) closeNewProjectModal(); });
+  ["npBulkPrefix", "npBulkCount", "npBulkParts"].forEach(id => {
+    document.getElementById(id).addEventListener("input", updateBulkPreview);
+    document.getElementById(id).addEventListener("change", updateBulkPreview);
+  });
+
+  document.getElementById("newProjectForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const title = document.getElementById("npTitle").value.trim();
+    if (!title) return;
+    const tags = document.getElementById("npTags").value
+      .split(",").map(s => s.trim().replace(/^#/, "")).filter(Boolean);
+    send({
+      type: "create-project",
+      title,
+      category: document.getElementById("npCategory").value.trim(),
+      color: document.getElementById("npColor").value,
+      tags,
+      objective: document.getElementById("npObjective").value.trim(),
+      habit: document.getElementById("npHabit").value.trim(),
+      garden: document.getElementById("npGarden").value.trim(),
+      bulkPrefix: document.getElementById("npBulkPrefix").value.trim(),
+      bulkCount: Number(document.getElementById("npBulkCount").value) || 0,
+      bulkParts: Number(document.getElementById("npBulkParts").value) || 1
+    });
+    closeNewProjectModal();
+    showToast(`Created project: ${title}`);
+  });
+
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
       if (modal.classList.contains("open")) closeCapture();
       if (editModal.classList.contains("open")) closeEditModal();
+      if (newProjModal.classList.contains("open")) closeNewProjectModal();
     }
   });
 
