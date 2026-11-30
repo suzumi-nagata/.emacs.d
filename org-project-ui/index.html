@@ -1316,17 +1316,17 @@
     </div>
   </section>
 
-  <!-- SRS Dilation Timer -->
+  <!-- Dilation timer -->
   <section id="secDilation" class="hidden">
     <div class="dilation-wrap">
       <div class="section-head">
         <div>
-          <h2>SRS Dilation Timer</h2>
-          <div class="section-sub">Multi-size session timer — press <kbd>Space</kbd> to start/pause, switches pause calmly between sizes</div>
+          <h2>Dilation timer</h2>
+          <div class="section-sub">Press <kbd>Space</kbd> to start or pause. The timer stops automatically between sizes.</div>
         </div>
         <div style="display:flex;align-items:center;gap:8px;">
           <span id="dilationTodayBadge" class="badge"></span>
-          <button class="btn btn-sm" id="btnDilationMute">🔔 Chime On</button>
+          <button class="btn btn-sm" id="btnDilationMute">Chime: on</button>
         </div>
       </div>
 
@@ -1335,71 +1335,71 @@
       <div id="dilationHero" class="dilation-hero">
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;">
           <span id="dilationActiveDot" class="stage-dot" style="width:14px;height:14px;"></span>
-          <strong id="dilationStageLabel" style="font-size:19px;">Purple (#1)</strong>
+          <strong id="dilationStageLabel" style="font-size:19px;">Size 1</strong>
           <span id="dilationStageStep" class="badge"></span>
           <span id="dilationTotalBadge" class="badge"></span>
         </div>
 
-        <div id="dilationClock" class="dilation-clock" title="Tap or press Space to Start / Pause">05:00</div>
+        <div id="dilationClock" class="dilation-clock" title="Tap or press Space to start or pause">05:00</div>
 
         <div class="dilation-progress">
           <div id="dilationProgressFill" class="dilation-progress-fill" style="width:0%;"></div>
         </div>
 
-        <div id="dilationStatusText" class="section-sub">Ready — tap timer or press Space when positioned comfortably</div>
+        <div id="dilationStatusText" class="section-sub">Ready. Press Space or tap the timer to start.</div>
 
         <div class="dilation-controls">
-          <button class="btn btn-lg btn-primary" id="btnDilationToggle">▶ Start (Space)</button>
+          <button class="btn btn-lg btn-primary" id="btnDilationToggle">Start</button>
           <button class="btn btn-lg" id="btnDilationPlus1" title="Add 1 minute to current size">+1 min</button>
-          <button class="btn btn-lg" id="btnDilationNext" title="Advance to next size (N)">Next Size →</button>
-          <button class="btn btn-lg" id="btnDilationResetStage" title="Reset current size (R)">↺ Reset Size</button>
-          <button class="btn btn-lg" id="btnDilationResetAll" title="Reset entire session">↺ Reset All</button>
+          <button class="btn btn-lg" id="btnDilationNext" title="Advance to next size (N)">Next size</button>
+          <button class="btn btn-lg" id="btnDilationResetStage" title="Reset current size (R)">Reset size</button>
+          <button class="btn btn-lg" id="btnDilationResetAll" title="Reset entire session">Reset session</button>
         </div>
 
         <div class="kbd-hint">
-          Shortcuts: <kbd>Space</kbd> Start / Pause · <kbd>N</kbd> Next size · <kbd>R</kbd> Reset size · Or tap the clock directly
+          <kbd>Space</kbd> start/pause, <kbd>N</kbd> next size, <kbd>R</kbd> reset size, or tap the timer.
         </div>
       </div>
 
-      <!-- Session Routine (Ordered steps with independent durations) -->
+      <!-- Session routine -->
       <div class="panel">
         <div class="section-head">
           <div>
-            <h2>Session Routine</h2>
-            <div class="section-sub">Set size &amp; minutes per step independently, and drag ⋮⋮ (or use ↑/↓) to reorder — saved in browser localStorage</div>
+            <h2>Session routine</h2>
+            <div class="section-sub">Pick a size and duration for each step. Drag rows or use the arrows to reorder.</div>
           </div>
-          <button type="button" class="btn btn-sm btn-primary" id="btnAddRoutineStep">+ Add Step</button>
+          <button type="button" class="btn btn-sm btn-primary" id="btnAddRoutineStep">+ Add step</button>
         </div>
         <div id="dilationRoutineList" style="display:flex;flex-direction:column;gap:8px;"></div>
       </div>
 
-      <!-- Manage Dilator Library -->
+      <!-- Dilator library -->
       <details class="panel" id="dilationLibraryDetails" open>
         <summary style="cursor:pointer;font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:space-between;list-style:none;">
-          <span>Manage Dilator Library (Names, Colors &amp; Progression Order)</span>
+          <span>Dilator library</span>
           <span class="badge">Toggle</span>
         </summary>
         <div style="margin-top:12px;display:flex;flex-direction:column;gap:10px;">
-          <div class="section-sub">Customize names, colors, and progression order for your dilator set. Drag ⋮⋮ (or use ↑/↓) to arrange sizes in your progression order. Stored in browser localStorage.</div>
+          <div class="section-sub">Edit your sizes and order them from smallest to largest. Saved locally in this browser.</div>
           <div id="dilationLibraryList" style="display:flex;flex-direction:column;gap:8px;"></div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-sm btn-primary" id="btnAddDilatorLib">+ Add Size</button>
+            <button type="button" class="btn btn-sm btn-primary" id="btnAddDilatorLib">+ Add size</button>
           </div>
         </div>
       </details>
 
-      <!-- Log Session to Org -->
+      <!-- Session log -->
       <div class="panel">
         <div class="section-head">
           <div>
-            <h2>Session Log (srs-diary.org)</h2>
-            <div class="section-sub">Logs completed sizes &amp; optional notes under <code>* Dilation Log</code> in your SRS diary</div>
+            <h2>Session log</h2>
+            <div class="section-sub">Saves completed steps and notes under <code>* Dilation Log</code> in <code>srs-diary.org</code>.</div>
           </div>
-          <button class="btn btn-sm btn-ghost" id="btnOpenSrsOrg">↗ Open srs-diary.org</button>
+          <button class="btn btn-sm btn-ghost" id="btnOpenSrsOrg">Open srs-diary.org</button>
         </div>
         <form id="dilationLogForm" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
-          <input id="dilationNoteInput" type="text" placeholder="Optional note (comfort, depth, lube, bleeding…)" style="flex:1;min-width:220px;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:10px;outline:none;" />
-          <button type="submit" class="btn btn-primary" style="min-height:40px;">✓ Log Session to Org</button>
+          <input id="dilationNoteInput" type="text" placeholder="Optional note (depth, comfort, bleeding)" style="flex:1;min-width:220px;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:10px;outline:none;" />
+          <button type="submit" class="btn btn-primary" style="min-height:40px;">Save to Org</button>
         </form>
         <div id="dilationLogList" class="task-list"></div>
       </div>
@@ -2909,10 +2909,10 @@
     releaseWakeLock();
     dilationTotalStageSec = Math.max(1, Math.round((Number(cur.minutes) || 5) * 60));
     dilationRemainingSec = dilationTotalStageSec;
-    renderDilationUi(keepStatus ? null : "Ready — tap timer or press Space when positioned comfortably");
+    renderDilationUi(keepStatus ? null : "Ready. Press Space or tap the timer to start.");
   }
 
-  function pauseDilation(statusText = "Paused — tap timer or press Space to resume") {
+  function pauseDilation(statusText = "Paused.") {
     if (dilationRunning) {
       dilationRemainingSec = Math.max(0, (dilationEndMs - Date.now()) / 1000);
       dilationRunning = false;
@@ -2935,7 +2935,7 @@
     clearInterval(dilationRaf);
     dilationRaf = setInterval(tickDilation, 200);
     acquireWakeLock();
-    renderDilationUi("Running — breathe & relax, tap timer or press Space to pause");
+    renderDilationUi("Running.");
   }
 
   function toggleDilation() {
@@ -2955,14 +2955,14 @@
       const nextIdx = dilationIdx + 1;
       const next = steps[nextIdx];
       loadDilationStage(nextIdx, true);
-      renderDilationUi(`${cur.name} complete! Switch calmly to ${next.name} (${next.minutes}m), then press Space.`);
-      showToast(`${cur.name} done — ready for ${next.name}`);
+      renderDilationUi(`${cur.name} done. Next: ${next.name} (${next.minutes}m). Press Space when ready.`);
+      showToast(`${cur.name} done. Next: ${next.name}`);
     } else {
       playGentleChime(true);
       dilationRemainingSec = 0;
       dilationSessionDone = true;
-      renderDilationUi("Session complete! Log it to srs-diary.org below whenever you're ready.");
-      showToast("Dilation session complete!");
+      renderDilationUi("Session finished.");
+      showToast("Session finished");
     }
   }
 
@@ -3008,9 +3008,9 @@
     document.getElementById("dilationTotalBadge").textContent = `Total ${totalSessionMin}m`;
     document.getElementById("dilationHero").classList.toggle("running", dilationRunning);
     document.getElementById("btnDilationToggle").textContent = dilationRunning
-      ? "⏸ Pause (Space)"
-      : (dilationSessionDone ? "▶ Start New Session (Space)" : "▶ Start (Space)");
-    document.getElementById("btnDilationMute").textContent = dilationMuted ? "🔇 Muted" : "🔔 Chime On";
+      ? "Pause"
+      : (dilationSessionDone ? "Start again" : "Start");
+    document.getElementById("btnDilationMute").textContent = dilationMuted ? "Chime: off" : "Chime: on";
     if (statusMsg !== null) {
       document.getElementById("dilationStatusText").textContent = statusMsg;
     }
@@ -3050,7 +3050,7 @@
       <div class="lib-row" draggable="true" data-lib-idx="${idx}">
         <span class="drag-handle" title="Drag to reorder">⋮⋮</span>
         <input type="color" data-lib-field="color" value="${esc(d.color)}" style="width:34px;height:34px;padding:1px;border:1px solid var(--border);border-radius:7px;background:var(--bg);cursor:pointer;flex-shrink:0;" />
-        <input type="text" data-lib-field="name" value="${esc(d.name)}" placeholder="Dilator name / size" />
+        <input type="text" data-lib-field="name" value="${esc(d.name)}" placeholder="Size name" />
         <div style="display:flex;gap:2px;flex-shrink:0;">
           <button type="button" class="icon-btn" data-lib-move="-1" data-lib-row="${idx}" title="Move up" ${idx === 0 ? "disabled" : ""}>↑</button>
           <button type="button" class="icon-btn" data-lib-move="1" data-lib-row="${idx}" title="Move down" ${idx === dilatorLibrary.length - 1 ? "disabled" : ""}>↓</button>
@@ -3308,12 +3308,12 @@
     const steps = resolvedRoutine();
     const doneSteps = steps.filter(s => dilationCompleted.has(s.uid));
     const logged = doneSteps.length ? doneSteps : steps;
-    const stagesStr = logged.map(s => `${s.name} (${s.minutes}m)`).join(" → ");
+    const stagesStr = logged.map(s => `${s.name} (${s.minutes}m)`).join(", ");
     const totalMin = logged.reduce((a, s) => a + (Number(s.minutes) || 0), 0);
     const note = document.getElementById("dilationNoteInput").value.trim();
     send({ type: "log-dilation", stages: stagesStr, totalMin, note });
     document.getElementById("dilationNoteInput").value = "";
-    showToast("Logged dilation session to srs-diary.org");
+    showToast("Saved to srs-diary.org");
   });
 
   // Init dilation timer display
