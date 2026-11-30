@@ -2876,8 +2876,25 @@
     } catch (_) {}
   }
 
+  const DILATOR_SESSION_KEY = "org-project-ui-dilation-session-v1";
+
+  function saveDilationSession() {
+    try {
+      localStorage.setItem(DILATOR_SESSION_KEY, JSON.stringify({
+        idx: dilationIdx,
+        remainingSec: dilationRemainingSec,
+        totalStageSec: dilationTotalStageSec,
+        endMs: dilationEndMs,
+        running: dilationRunning,
+        sessionDone: dilationSessionDone,
+        completed: [...dilationCompleted]
+      }));
+    } catch (_) {}
+  }
+
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible" && dilationRunning) {
+      tickDilation();
       acquireWakeLock();
     }
   });
@@ -2885,6 +2902,9 @@
   function playGentleChime(isFinal = false) {
     if (dilationMuted) return;
     try {
+      if (navigator.audioSession) {
+        try { navigator.audioSession.type = "ambient"; } catch (_) {}
+      }
       const Ctx = window.AudioContext || window.webkitAudioContext;
       const ctx = new Ctx();
       const notes = isFinal ? [523.25, 659.25, 783.99, 1046.5] : [523.25, 659.25, 783.99];
@@ -2902,6 +2922,7 @@
         osc.start(t0);
         osc.stop(t0 + 0.9);
       });
+      setTimeout(() => { try { ctx.close(); } catch (_) {} }, notes.length * 220 + 1000);
     } catch (_) {}
   }
 
@@ -2918,10 +2939,12 @@
     const cur = steps[dilationIdx];
     dilationRunning = false;
     dilationSessionDone = false;
+    dilationEndMs = 0;
     clearInterval(dilationRaf);
     releaseWakeLock();
     dilationTotalStageSec = Math.max(1, Math.round((Number(cur.minutes) || 5) * 60));
     dilationRemainingSec = dilationTotalStageSec;
+    saveDilationSession();
     renderDilationUi(keepStatus ? null : "Ready. Press Space or tap the timer to start.");
   }
 
@@ -2929,9 +2952,11 @@
     if (dilationRunning) {
       dilationRemainingSec = Math.max(0, (dilationEndMs - Date.now()) / 1000);
       dilationRunning = false;
+      dilationEndMs = 0;
       clearInterval(dilationRaf);
       releaseWakeLock();
     }
+    saveDilationSession();
     renderDilationUi(statusText);
   }
 
@@ -2948,6 +2973,7 @@
     clearInterval(dilationRaf);
     dilationRaf = setInterval(tickDilation, 200);
     acquireWakeLock();
+    saveDilationSession();
     renderDilationUi("Running.");
   }
 
@@ -2956,27 +2982,81 @@
     else startDilation();
   }
 
-  function completeCurrentDilationStage() {
+  function completeCurrentDilationStage(silent = false) {
     const steps = resolvedRoutine();
     const cur = steps[dilationIdx];
     dilationCompleted.add(cur.uid);
     dilationRunning = false;
+    dilationEndMs = 0;
     clearInterval(dilationRaf);
     releaseWakeLock();
     if (dilationIdx + 1 < steps.length) {
-      playGentleChime(false);
+      if (!silent) playGentleChime(false);
       const nextIdx = dilationIdx + 1;
       const next = steps[nextIdx];
       loadDilationStage(nextIdx, true);
       renderDilationUi(`${cur.name} done. Next: ${next.name} (${next.minutes}m). Press Space when ready.`);
-      showToast(`${cur.name} done. Next: ${next.name}`);
+      if (!silent) showToast(`${cur.name} done. Next: ${next.name}`);
     } else {
-      playGentleChime(true);
+      if (!silent) playGentleChime(true);
       dilationRemainingSec = 0;
       dilationSessionDone = true;
+      saveDilationSession();
       renderDilationUi("Session finished.");
-      showToast("Session finished");
+      if (!silent) showToast("Session finished");
     }
+  }
+
+  function restoreDilationSession() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(DILATOR_SESSION_KEY) || "null");
+      const steps = resolvedRoutine();
+      if (!saved || typeof saved !== "object") {
+        loadDilationStage(0);
+        return;
+      }
+      const validUids = new Set(steps.map(s => s.uid));
+      dilationCompleted = new Set((Array.isArray(saved.completed) ? saved.completed : []).filter(u => validUids.has(u)));
+      dilationIdx = Math.max(0, Math.min(Number(saved.idx) || 0, steps.length - 1));
+      const cur = steps[dilationIdx];
+      const defaultTotal = Math.max(1, Math.round((Number(cur.minutes) || 5) * 60));
+      dilationTotalStageSec = Math.max(1, Number(saved.totalStageSec) || defaultTotal);
+
+      if (saved.running && Number(saved.endMs) > 0) {
+        const rem = (Number(saved.endMs) - Date.now()) / 1000;
+        if (rem > 0) {
+          dilationRemainingSec = rem;
+          dilationEndMs = Number(saved.endMs);
+          dilationRunning = true;
+          dilationSessionDone = false;
+          clearInterval(dilationRaf);
+          dilationRaf = setInterval(tickDilation, 200);
+          acquireWakeLock();
+          renderDilationUi("Running.");
+        } else {
+          completeCurrentDilationStage(true);
+        }
+        return;
+      }
+
+      if (saved.sessionDone) {
+        dilationRemainingSec = 0;
+        dilationSessionDone = true;
+        dilationRunning = false;
+        renderDilationUi("Session finished.");
+        return;
+      }
+
+      const rem = Number(saved.remainingSec);
+      if (rem > 0 && rem < dilationTotalStageSec) {
+        dilationRemainingSec = rem;
+        dilationRunning = false;
+        dilationSessionDone = false;
+        renderDilationUi("Paused.");
+        return;
+      }
+    } catch (_) {}
+    loadDilationStage(0);
   }
 
   function tickDilation() {
@@ -3118,6 +3198,7 @@
     dilationRemainingSec += 60;
     dilationTotalStageSec += 60;
     if (dilationRunning) dilationEndMs += 60000;
+    saveDilationSession();
     renderDilationClockOnly();
     showToast("+1 min added");
   });
@@ -3397,7 +3478,7 @@
   });
 
   // Init dilation timer display
-  loadDilationStage(0);
+  restoreDilationSession();
 
   document.addEventListener("keydown", (e) => {
     const anyModalOpen = modal.classList.contains("open")
