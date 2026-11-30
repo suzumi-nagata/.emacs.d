@@ -1390,8 +1390,13 @@
         <div style="margin-top:12px;display:flex;flex-direction:column;gap:10px;">
           <div class="section-sub">Edit your sizes and order them from smallest to largest. Saved locally in this browser.</div>
           <div id="dilationLibraryList" style="display:flex;flex-direction:column;gap:8px;"></div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
             <button type="button" class="btn btn-sm btn-primary" id="btnAddDilatorLib">+ Add size</button>
+            <div style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-sm" id="btnDilationExport" title="Download library and routine as JSON">⬇ Export JSON</button>
+              <button type="button" class="btn btn-sm" id="btnDilationImport" title="Load library and routine from JSON">⬆ Import JSON</button>
+              <input type="file" id="dilationImportInput" accept="application/json,.json" style="display:none;" />
+            </div>
           </div>
         </div>
       </details>
@@ -3308,6 +3313,73 @@
     row.classList.remove("drag-over");
     moveLibraryItem(libDragIdx, toIdx);
     libDragIdx = null;
+  });
+
+  // Export / Import JSON config (compatible with standalone dilation-timer)
+  document.getElementById("btnDilationExport").addEventListener("click", () => {
+    const payload = {
+      version: 1,
+      library: dilatorLibrary,
+      routine: dilatorRoutine,
+      muted: dilationMuted
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2) + "\n"], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "dilation-timer-config.json";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    showToast("Exported dilation-timer-config.json");
+  });
+
+  const dilationImportInput = document.getElementById("dilationImportInput");
+  document.getElementById("btnDilationImport").addEventListener("click", () => dilationImportInput.click());
+  dilationImportInput.addEventListener("change", async (e) => {
+    const file = e.target.files && e.target.files[0];
+    dilationImportInput.value = "";
+    if (!file) return;
+    try {
+      const data = JSON.parse(await file.text());
+      if (!data || !Array.isArray(data.library) || !data.library.length) {
+        throw new Error("Invalid config: missing library array");
+      }
+      const palette = ["#a855f7", "#38bdf8", "#34d399", "#fb923c", "#ec4899", "#facc15"];
+      const nextLib = data.library
+        .filter(d => d && typeof d.name === "string" && d.name.trim())
+        .map((d, i) => ({
+          id: (typeof d.id === "string" && d.id.trim()) ? d.id.trim() : `lib-${Date.now()}-${i}`,
+          name: d.name.trim(),
+          color: (typeof d.color === "string" && /^#[0-9a-fA-F]{3,8}$/.test(d.color.trim()))
+            ? d.color.trim()
+            : palette[i % palette.length]
+        }));
+      if (!nextLib.length) throw new Error("Invalid config: library has no named sizes");
+      const libIds = new Set(nextLib.map(d => d.id));
+      const rawRoutine = Array.isArray(data.routine) && data.routine.length
+        ? data.routine
+        : [{ sizeId: nextLib[0].id, minutes: 10 }];
+      const nextRoutine = rawRoutine.map((s, i) => ({
+        uid: (typeof s?.uid === "string" && s.uid.trim()) ? s.uid.trim() : `step-${Date.now()}-${i}`,
+        sizeId: (s && libIds.has(s.sizeId)) ? s.sizeId : nextLib[0].id,
+        minutes: Math.max(1, Math.min(90, Math.round(Number(s?.minutes) || 10)))
+      }));
+      dilatorLibrary = nextLib;
+      dilatorRoutine = nextRoutine;
+      if (typeof data.muted === "boolean") {
+        dilationMuted = data.muted;
+        localStorage.setItem("org-project-ui-dilation-muted", dilationMuted ? "1" : "0");
+      }
+      saveDilatorLibrary();
+      saveDilatorRoutine();
+      dilationCompleted.clear();
+      loadDilationStage(0);
+      showToast(`Imported ${nextLib.length} sizes and ${nextRoutine.length} steps`);
+    } catch (err) {
+      showToast(err.message || "Could not import JSON config", true);
+    }
   });
 
   // Log session to Org
